@@ -1,180 +1,693 @@
 {
   "_aciklama": "Ortak test vektörleri. Python ve TypeScript uygulamaları bu dosyadaki her örneği birebir geçmek zorundadır. Sayılar hassasiyet kaybı olmasın diye metin olarak yazılır.",
   "lower": [
-    ["İSTANBUL", "istanbul"],
-    ["IŞIK", "ışık"],
-    ["DİYARBAKIR", "diyarbakır"],
-    ["ÇİĞDEM ÖZÜNLÜ", "çiğdem özünlü"],
-    ["İ", "i"],
-    ["Hello WORLD", "hello world"],
-    ["", ""]
+    [
+      "İSTANBUL",
+      "istanbul"
+    ],
+    [
+      "IŞIK",
+      "ışık"
+    ],
+    [
+      "DİYARBAKIR",
+      "diyarbakır"
+    ],
+    [
+      "ÇİĞDEM ÖZÜNLÜ",
+      "çiğdem özünlü"
+    ],
+    [
+      "İ",
+      "i"
+    ],
+    [
+      "Hello WORLD",
+      "hello world"
+    ],
+    [
+      "",
+      ""
+    ]
   ],
   "upper": [
-    ["istanbul", "İSTANBUL"],
-    ["ışık", "IŞIK"],
-    ["çiğdem", "ÇİĞDEM"],
-    ["diyarbakır", "DİYARBAKIR"],
-    ["kâğıt", "KÂĞIT"],
-    ["", ""]
+    [
+      "istanbul",
+      "İSTANBUL"
+    ],
+    [
+      "ışık",
+      "IŞIK"
+    ],
+    [
+      "çiğdem",
+      "ÇİĞDEM"
+    ],
+    [
+      "diyarbakır",
+      "DİYARBAKIR"
+    ],
+    [
+      "kâğıt",
+      "KÂĞIT"
+    ],
+    [
+      "",
+      ""
+    ]
   ],
   "title": [
-    ["istanbul'da güzel bir gün", "İstanbul'da Güzel Bir Gün"],
-    ["IĞDIR ılıca", "Iğdır Ilıca"],
-    ["ali-ihsan yılmaz", "Ali-İhsan Yılmaz"],
-    ["  iki   boşluk ", "  İki   Boşluk "],
-    ["", ""]
+    [
+      "istanbul'da güzel bir gün",
+      "İstanbul'da Güzel Bir Gün"
+    ],
+    [
+      "IĞDIR ılıca",
+      "Iğdır Ilıca"
+    ],
+    [
+      "ali-ihsan yılmaz",
+      "Ali-İhsan Yılmaz"
+    ],
+    [
+      "  iki   boşluk ",
+      "  İki   Boşluk "
+    ],
+    [
+      "",
+      ""
+    ]
   ],
   "equals_ignore_case": [
-    ["İstanbul", "istanbul", true],
-    ["ISPARTA", "ısparta", true],
-    ["ISPARTA", "isparta", false],
-    ["Çay", "ÇAY", true],
-    ["çay", "cay", false]
+    [
+      "İstanbul",
+      "istanbul",
+      true
+    ],
+    [
+      "ISPARTA",
+      "ısparta",
+      true
+    ],
+    [
+      "ISPARTA",
+      "isparta",
+      false
+    ],
+    [
+      "Çay",
+      "ÇAY",
+      true
+    ],
+    [
+      "çay",
+      "cay",
+      false
+    ]
   ],
   "sort": [
     [
-      ["üzüm", "çay", "Zeytin", "ılık", "cam", "şeker", "inek", "ığdır", "su", "öykü", "ot", "dal", "uçak", "gaz", "ğ"],
-      ["cam", "çay", "dal", "gaz", "ğ", "ığdır", "ılık", "inek", "ot", "öykü", "su", "şeker", "uçak", "üzüm", "Zeytin"]
+      [
+        "üzüm",
+        "çay",
+        "Zeytin",
+        "ılık",
+        "cam",
+        "şeker",
+        "inek",
+        "ığdır",
+        "su",
+        "öykü",
+        "ot",
+        "dal",
+        "uçak",
+        "gaz",
+        "ğ"
+      ],
+      [
+        "cam",
+        "çay",
+        "dal",
+        "gaz",
+        "ğ",
+        "ığdır",
+        "ılık",
+        "inek",
+        "ot",
+        "öykü",
+        "su",
+        "şeker",
+        "uçak",
+        "üzüm",
+        "Zeytin"
+      ]
     ],
     [
-      ["Ali", "ali", "Âli", "alim"],
-      ["ali", "Ali", "Âli", "alim"]
+      [
+        "Ali",
+        "ali",
+        "Âli",
+        "alim"
+      ],
+      [
+        "ali",
+        "Ali",
+        "Âli",
+        "alim"
+      ]
     ],
     [
-      ["b2", "b10", "a", "1", "Ä"],
-      ["1", "a", "b10", "b2", "Ä"]
+      [
+        "b2",
+        "b10",
+        "a",
+        "1",
+        "Ä"
+      ],
+      [
+        "1",
+        "a",
+        "b10",
+        "b2",
+        "Ä"
+      ]
     ]
   ],
   "slugify": [
-    ["İstanbul'da Çok Güzel Şeyler!", "-", "istanbulda-cok-guzel-seyler"],
-    ["  Kâğıt   Işık  ", "-", "kagit-isik"],
-    ["Ağaç & Çiçek", "_", "agac_cicek"],
-    ["Ünlü Café", "-", "unlu-cafe"],
-    ["2026 Yılı Raporu", "-", "2026-yili-raporu"],
-    ["!!!", "-", ""]
+    [
+      "İstanbul'da Çok Güzel Şeyler!",
+      "-",
+      "istanbulda-cok-guzel-seyler"
+    ],
+    [
+      "  Kâğıt   Işık  ",
+      "-",
+      "kagit-isik"
+    ],
+    [
+      "Ağaç & Çiçek",
+      "_",
+      "agac_cicek"
+    ],
+    [
+      "Ünlü Café",
+      "-",
+      "unlu-cafe"
+    ],
+    [
+      "2026 Yılı Raporu",
+      "-",
+      "2026-yili-raporu"
+    ],
+    [
+      "!!!",
+      "-",
+      ""
+    ]
   ],
   "to_ascii": [
-    ["Çağrı Işık Gümüşsuyu", "Cagri Isik Gumussuyu"],
-    ["İĞNE", "IGNE"],
-    ["kâr", "kar"],
-    ["naïve", "naïve"]
+    [
+      "Çağrı Işık Gümüşsuyu",
+      "Cagri Isik Gumussuyu"
+    ],
+    [
+      "İĞNE",
+      "IGNE"
+    ],
+    [
+      "kâr",
+      "kar"
+    ],
+    [
+      "naïve",
+      "naïve"
+    ]
   ],
   "number_to_words": [
-    ["0", "sıfır"],
-    ["1", "bir"],
-    ["10", "on"],
-    ["11", "on bir"],
-    ["20", "yirmi"],
-    ["99", "doksan dokuz"],
-    ["100", "yüz"],
-    ["101", "yüz bir"],
-    ["110", "yüz on"],
-    ["200", "iki yüz"],
-    ["999", "dokuz yüz doksan dokuz"],
-    ["1000", "bin"],
-    ["1001", "bin bir"],
-    ["1100", "bin yüz"],
-    ["1234", "bin iki yüz otuz dört"],
-    ["2000", "iki bin"],
-    ["11000", "on bir bin"],
-    ["100000", "yüz bin"],
-    ["101000", "yüz bir bin"],
-    ["999999", "dokuz yüz doksan dokuz bin dokuz yüz doksan dokuz"],
-    ["1000000", "bir milyon"],
-    ["1001000", "bir milyon bin"],
-    ["2500000", "iki milyon beş yüz bin"],
-    ["1000000000", "bir milyar"],
-    ["1000000000000", "bir trilyon"],
-    ["9007199254740993", "dokuz katrilyon yedi trilyon yüz doksan dokuz milyar iki yüz elli dört milyon yedi yüz kırk bin dokuz yüz doksan üç"],
-    ["1000000000000000000", "bir kentilyon"],
-    ["-5", "eksi beş"]
+    [
+      "0",
+      "sıfır"
+    ],
+    [
+      "1",
+      "bir"
+    ],
+    [
+      "10",
+      "on"
+    ],
+    [
+      "11",
+      "on bir"
+    ],
+    [
+      "20",
+      "yirmi"
+    ],
+    [
+      "99",
+      "doksan dokuz"
+    ],
+    [
+      "100",
+      "yüz"
+    ],
+    [
+      "101",
+      "yüz bir"
+    ],
+    [
+      "110",
+      "yüz on"
+    ],
+    [
+      "200",
+      "iki yüz"
+    ],
+    [
+      "999",
+      "dokuz yüz doksan dokuz"
+    ],
+    [
+      "1000",
+      "bin"
+    ],
+    [
+      "1001",
+      "bin bir"
+    ],
+    [
+      "1100",
+      "bin yüz"
+    ],
+    [
+      "1234",
+      "bin iki yüz otuz dört"
+    ],
+    [
+      "2000",
+      "iki bin"
+    ],
+    [
+      "11000",
+      "on bir bin"
+    ],
+    [
+      "100000",
+      "yüz bin"
+    ],
+    [
+      "101000",
+      "yüz bir bin"
+    ],
+    [
+      "999999",
+      "dokuz yüz doksan dokuz bin dokuz yüz doksan dokuz"
+    ],
+    [
+      "1000000",
+      "bir milyon"
+    ],
+    [
+      "1001000",
+      "bir milyon bin"
+    ],
+    [
+      "2500000",
+      "iki milyon beş yüz bin"
+    ],
+    [
+      "1000000000",
+      "bir milyar"
+    ],
+    [
+      "1000000000000",
+      "bir trilyon"
+    ],
+    [
+      "9007199254740993",
+      "dokuz katrilyon yedi trilyon yüz doksan dokuz milyar iki yüz elli dört milyon yedi yüz kırk bin dokuz yüz doksan üç"
+    ],
+    [
+      "1000000000000000000",
+      "bir kentilyon"
+    ],
+    [
+      "-5",
+      "eksi beş"
+    ]
   ],
-  "number_to_words_errors": ["1000000000000000000000", "-1000000000000000000000"],
+  "number_to_words_errors": [
+    "1000000000000000000000",
+    "-1000000000000000000000"
+  ],
   "amount_to_words": [
-    ["0", "TRY", "sıfır lira"],
-    ["0.00", "TRY", "sıfır lira"],
-    ["1", "TRY", "bir lira"],
-    ["0.5", "TRY", "elli kuruş"],
-    ["0.05", "TRY", "beş kuruş"],
-    ["123.45", "TRY", "yüz yirmi üç lira kırk beş kuruş"],
-    ["123,45", "TRY", "yüz yirmi üç lira kırk beş kuruş"],
-    ["1.234,56", "TRY", "bin iki yüz otuz dört lira elli altı kuruş"],
-    ["1000.10", "TRY", "bin lira on kuruş"],
-    ["1.005", "TRY", "bir lira bir kuruş"],
-    ["1.994", "TRY", "bir lira doksan dokuz kuruş"],
-    ["1.995", "TRY", "iki lira"],
-    ["-12.50", "TRY", "eksi on iki lira elli kuruş"],
-    ["-0.001", "TRY", "sıfır lira"],
-    ["15.99", "USD", "on beş dolar doksan dokuz sent"],
-    ["20", "EUR", "yirmi avro"],
-    ["3.07", "GBP", "üç sterlin yedi peni"]
+    [
+      "0",
+      "TRY",
+      "sıfır lira"
+    ],
+    [
+      "0.00",
+      "TRY",
+      "sıfır lira"
+    ],
+    [
+      "1",
+      "TRY",
+      "bir lira"
+    ],
+    [
+      "0.5",
+      "TRY",
+      "elli kuruş"
+    ],
+    [
+      "0.05",
+      "TRY",
+      "beş kuruş"
+    ],
+    [
+      "123.45",
+      "TRY",
+      "yüz yirmi üç lira kırk beş kuruş"
+    ],
+    [
+      "123,45",
+      "TRY",
+      "yüz yirmi üç lira kırk beş kuruş"
+    ],
+    [
+      "1.234,56",
+      "TRY",
+      "bin iki yüz otuz dört lira elli altı kuruş"
+    ],
+    [
+      "1000.10",
+      "TRY",
+      "bin lira on kuruş"
+    ],
+    [
+      "1.005",
+      "TRY",
+      "bir lira bir kuruş"
+    ],
+    [
+      "1.994",
+      "TRY",
+      "bir lira doksan dokuz kuruş"
+    ],
+    [
+      "1.995",
+      "TRY",
+      "iki lira"
+    ],
+    [
+      "-12.50",
+      "TRY",
+      "eksi on iki lira elli kuruş"
+    ],
+    [
+      "-0.001",
+      "TRY",
+      "sıfır lira"
+    ],
+    [
+      "15.99",
+      "USD",
+      "on beş dolar doksan dokuz sent"
+    ],
+    [
+      "20",
+      "EUR",
+      "yirmi avro"
+    ],
+    [
+      "3.07",
+      "GBP",
+      "üç sterlin yedi peni"
+    ]
   ],
-  "amount_to_words_errors": [["abc", "TRY"], ["12.3.4", "TRY"], ["", "TRY"], ["10", "XYZ"]],
+  "amount_to_words_errors": [
+    [
+      "abc",
+      "TRY"
+    ],
+    [
+      "12.3.4",
+      "TRY"
+    ],
+    [
+      "",
+      "TRY"
+    ],
+    [
+      "10",
+      "XYZ"
+    ],
+    [
+      "11111111111111111111111111111111111111111111111111111111111111111",
+      "TRY"
+    ],
+    [
+      "10",
+      "__PROTO__"
+    ],
+    [
+      "10",
+      "constructor"
+    ]
+  ],
   "is_valid_tckn": [
-    ["10000000146", true],
-    ["62601815964", true],
-    ["18301661332", true],
-    ["28609139020", true],
-    ["10000000147", false],
-    ["01234567890", false],
-    ["1000000014", false],
-    ["1000000014a", false],
-    ["", false]
+    [
+      "10000000146",
+      true
+    ],
+    [
+      "62601815964",
+      true
+    ],
+    [
+      "18301661332",
+      true
+    ],
+    [
+      "28609139020",
+      true
+    ],
+    [
+      "10000000147",
+      false
+    ],
+    [
+      "01234567890",
+      false
+    ],
+    [
+      "1000000014",
+      false
+    ],
+    [
+      "1000000014a",
+      false
+    ],
+    [
+      "",
+      false
+    ]
   ],
   "is_valid_vkn": [
-    ["1776213899", true],
-    ["3744112455", true],
-    ["7277933458", true],
-    ["1234567890", true],
-    ["1776213898", false],
-    ["123456789", false],
-    ["12345678901", false],
-    ["abcdefghij", false]
+    [
+      "1776213899",
+      true
+    ],
+    [
+      "3744112455",
+      true
+    ],
+    [
+      "7277933458",
+      true
+    ],
+    [
+      "1234567890",
+      true
+    ],
+    [
+      "1776213898",
+      false
+    ],
+    [
+      "123456789",
+      false
+    ],
+    [
+      "12345678901",
+      false
+    ],
+    [
+      "abcdefghij",
+      false
+    ]
   ],
   "is_valid_iban": [
-    ["TR330006100519786457841326", true],
-    ["TR33 0006 1005 1978 6457 8413 26", true],
-    ["tr330006100519786457841326", true],
-    ["DE89370400440532013000", true],
-    ["TR330006100519786457841327", false],
-    ["TR33000610051978645784132", false],
-    ["TR3300061005197864578413261", false],
-    ["XX", false],
-    ["", false]
+    [
+      "TR330006100519786457841326",
+      true
+    ],
+    [
+      "TR33 0006 1005 1978 6457 8413 26",
+      true
+    ],
+    [
+      "tr330006100519786457841326",
+      true
+    ],
+    [
+      "DE89370400440532013000",
+      true
+    ],
+    [
+      "TR330006100519786457841327",
+      false
+    ],
+    [
+      "TR33000610051978645784132",
+      false
+    ],
+    [
+      "TR3300061005197864578413261",
+      false
+    ],
+    [
+      "XX",
+      false
+    ],
+    [
+      "",
+      false
+    ]
   ],
   "format_iban": [
-    ["tr330006100519786457841326", "TR33 0006 1005 1978 6457 8413 26"],
-    ["TR33 0006 1005 1978 6457 8413 26", "TR33 0006 1005 1978 6457 8413 26"],
-    ["TR330006100519786457841327", null]
+    [
+      "tr330006100519786457841326",
+      "TR33 0006 1005 1978 6457 8413 26"
+    ],
+    [
+      "TR33 0006 1005 1978 6457 8413 26",
+      "TR33 0006 1005 1978 6457 8413 26"
+    ],
+    [
+      "TR330006100519786457841327",
+      null
+    ]
   ],
   "normalize_plate": [
-    ["34 ABC 123", "34 ABC 123"],
-    ["34abc123", "34 ABC 123"],
-    ["06 A 1234", "06 A 1234"],
-    ["06-a-12345", "06 A 12345"],
-    ["35 AB 123", "35 AB 123"],
-    ["35 AB 1234", "35 AB 1234"],
-    ["34 ABC 12", "34 ABC 12"],
-    ["34 abi 123", "34 ABI 123"],
-    ["00 A 1234", null],
-    ["82 A 1234", null],
-    ["34 A 123", null],
-    ["34 AB 12", null],
-    ["34 ABC 1234", null],
-    ["34 ÇA 123", null],
-    ["34 QA 123", null],
-    ["", null]
+    [
+      "34 ABC 123",
+      "34 ABC 123"
+    ],
+    [
+      "34abc123",
+      "34 ABC 123"
+    ],
+    [
+      "06 A 1234",
+      "06 A 1234"
+    ],
+    [
+      "06-a-12345",
+      "06 A 12345"
+    ],
+    [
+      "35 AB 123",
+      "35 AB 123"
+    ],
+    [
+      "35 AB 1234",
+      "35 AB 1234"
+    ],
+    [
+      "34 ABC 12",
+      "34 ABC 12"
+    ],
+    [
+      "34 abi 123",
+      "34 ABI 123"
+    ],
+    [
+      "00 A 1234",
+      null
+    ],
+    [
+      "82 A 1234",
+      null
+    ],
+    [
+      "34 A 123",
+      null
+    ],
+    [
+      "34 AB 12",
+      null
+    ],
+    [
+      "34 ABC 1234",
+      null
+    ],
+    [
+      "34 ÇA 123",
+      null
+    ],
+    [
+      "34 QA 123",
+      null
+    ],
+    [
+      "",
+      null
+    ]
   ],
   "normalize_phone": [
-    ["0532 123 45 67", "+905321234567"],
-    ["+90 (532) 123-45-67", "+905321234567"],
-    ["5321234567", "+905321234567"],
-    ["905321234567", "+905321234567"],
-    ["0212 555 12 12", "+902125551212"],
-    ["0850 222 33 44", "+908502223344"],
-    ["123", null],
-    ["0132 123 45 67", null],
-    ["05321234567890", null],
-    ["", null]
+    [
+      "0532 123 45 67",
+      "+905321234567"
+    ],
+    [
+      "+90 (532) 123-45-67",
+      "+905321234567"
+    ],
+    [
+      "5321234567",
+      "+905321234567"
+    ],
+    [
+      "905321234567",
+      "+905321234567"
+    ],
+    [
+      "0212 555 12 12",
+      "+902125551212"
+    ],
+    [
+      "0850 222 33 44",
+      "+908502223344"
+    ],
+    [
+      "123",
+      null
+    ],
+    [
+      "0132 123 45 67",
+      null
+    ],
+    [
+      "05321234567890",
+      null
+    ],
+    [
+      "",
+      null
+    ]
   ]
 }

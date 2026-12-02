@@ -67,10 +67,15 @@ def number_to_words(number: int) -> str:
     return " ".join(words)
 
 
+# Desteklenen en büyük tutar 21 basamaklı; çok uzun girdiler baştan reddedilir.
+_MAX_AMOUNT_CHARS = 64
+
 _GROUPED = re.compile(r"^[0-9]{1,3}(\.[0-9]{3})+$|^[0-9]{1,3}(,[0-9]{3})+$")
 
 
 def _parse_amount(text: str) -> Decimal:
+    if len(text) > _MAX_AMOUNT_CHARS:
+        raise ValueError("Tutar metni çok uzun")
     s = text.strip().replace(" ", "")
     sign = ""
     if s[:1] in "+-" and s:

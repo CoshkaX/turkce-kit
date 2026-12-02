@@ -74,7 +74,11 @@ function invalid(text: unknown): never {
   throw new RangeError(`Geçersiz tutar: ${JSON.stringify(text)}`);
 }
 
+// Desteklenen en büyük tutar 21 basamaklı; çok uzun girdiler baştan reddedilir.
+const MAX_AMOUNT_CHARS = 64;
+
 function parseAmountString(text: string): ParsedAmount {
+  if (text.length > MAX_AMOUNT_CHARS) throw new RangeError("Tutar metni çok uzun");
   let s = text.trim().replace(/ /g, "");
   let negative = false;
   if (s && "+-".includes(s[0]!)) {
@@ -132,7 +136,8 @@ function parseAmountNumber(value: number): ParsedAmount {
  * - Kesin sonuç için `number` yerine metin verin.
  */
 export function amountToWords(amount: string | number | bigint, currency = "TRY"): string {
-  const units = CURRENCIES[currency.toUpperCase()];
+  const code = String(currency).toUpperCase();
+  const units = Object.prototype.hasOwnProperty.call(CURRENCIES, code) ? CURRENCIES[code] : undefined;
   if (!units) {
     throw new RangeError(`Bilinmeyen para birimi: ${JSON.stringify(currency)}. Desteklenen: ${Object.keys(CURRENCIES).join(", ")}`);
   }
