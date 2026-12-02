@@ -7,7 +7,7 @@ name = "turkce-kit"
 version = "0.2.0"
 description = "Türkçe metin araçları: kök bulma (lemma), eklere ayırma, ek ekleme (Ankara'ya, kitabı), doğru İ/ı dönüşümü, alfabetik sıralama, sayıyı/tutarı yazıya çevirme, TCKN/VKN/IBAN/plaka/telefon doğrulama. Büyük CSV/JSONL/Parquet dataset'leri için komut satırı aracı."
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = "MIT"
 authors = [{ name = "CoshkaX" }]
 keywords = ["turkish", "türkçe", "lemmatizer", "stemmer", "kök bulma", "morphology", "nlp", "dataset", "csv", "tckn", "vkn", "iban", "slug"]

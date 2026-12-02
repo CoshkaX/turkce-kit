@@ -22,7 +22,7 @@ amount_to_words("1.234,56")       → "bin iki yüz otuz dört lira elli altı k
 ## Kurulum
 
 ```bash
-pip install turkce-kit              # Python 3.9+   (Parquet için: pip install "turkce-kit[parquet]")
+pip install turkce-kit              # Python 3.10+   (Parquet için: pip install "turkce-kit[parquet]")
 npm install turkce-kit              # Node 18+, tarayıcı; ESM + CommonJS + TypeScript tipleri
 ```
 
