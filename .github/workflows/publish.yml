@@ -1,0 +1,81 @@
+# Yeni sürüm yayınlama: "v0.1.1" gibi bir etiket (tag) gönderince çalışır.
+#   git tag v0.1.1 && git push origin v0.1.1
+# Etiketteki sürüm, python/pyproject.toml ve js/package.json içindekiyle aynı olmalı.
+#
+# Kimlik doğrulama token'sız "Trusted Publishing" (OIDC) ile yapılır.
+# npm'de paket ilk kez yayınlanırken trusted publisher ayarı henüz yapılamadığı için
+# NPM_TOKEN secret'ı varsa geçici olarak o kullanılır; ilk yayından sonra silinebilir.
+name: publish
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        name: Sürümler etiketle aynı mı?
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          PY=$(grep -m1 '^version' python/pyproject.toml | cut -d'"' -f2)
+          JS=$(node -p "require('./js/package.json').version")
+          echo "etiket=$TAG python=$PY js=$JS"
+          if [ "$TAG" != "$PY" ] || [ "$TAG" != "$JS" ]; then
+            echo "::error::Etiket ($TAG), pyproject.toml ($PY) ve package.json ($JS) sürümleri aynı olmalı"
+            exit 1
+          fi
+          echo "version=$TAG" >> "$GITHUB_OUTPUT"
+
+  pypi:
+    needs: check
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e "./python[test]" build
+      - run: pytest python
+      - run: python -m build python
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: python/dist/
+          skip-existing: true
+
+  npm:
+    needs: check
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      id-token: write
+    defaults:
+      run:
+        working-directory: js
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install -g npm@latest
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: npm'e yayınla
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -n "$NPM_TOKEN" ]; then
+            echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > ~/.npmrc
+          fi
+          npm publish --access public
