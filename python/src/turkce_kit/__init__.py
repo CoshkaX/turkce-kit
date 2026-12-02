@@ -5,6 +5,7 @@ vektörlerinden geçer.
 """
 
 from ._case import equals_ignore_case, lower, title, upper
+from ._morph import SUFFIXES, Analysis, add_suffix, analyze, lemma, lemmatize_text, segment, segment_text, tokenize
 from ._numbers import CURRENCIES, amount_to_words, number_to_words
 from ._sort import compare, sort, sort_key
 from ._text import slugify, to_ascii
@@ -19,7 +20,7 @@ from ._validators import (
     normalize_plate,
 )
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "lower",
@@ -42,4 +43,13 @@ __all__ = [
     "is_valid_plate",
     "normalize_phone",
     "is_valid_phone",
+    "lemma",
+    "lemmatize_text",
+    "analyze",
+    "Analysis",
+    "segment",
+    "segment_text",
+    "tokenize",
+    "add_suffix",
+    "SUFFIXES",
 ]

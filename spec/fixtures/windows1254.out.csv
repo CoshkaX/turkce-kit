@@ -1,0 +1,4 @@
+id;yorum;ad;tutar;yorum_lemma;yorum_segment;ad_suffix_dative;tutar_amount_words
+1;"Kitaplarımızı okuyamadık; çok üzgünüz.";Ankara;123,45;kitap oku çok üzgün;"Kitap+lar+ımız+ı oku+yama+dı+k ; çok üzgün+üz .";Ankara'ya;yüz yirmi üç lira kırk beş kuruş
+2;Evlerimizdekiler geldi;Ahmet;abc;ev gel;Ev+ler+imiz+de+ki+ler gel+di;Ahmet'e;
+3;;THY;1.000;;;THY'ye;bir lira

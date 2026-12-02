@@ -36,6 +36,20 @@ each("normalize_phone", ([i, o]) => {
   assert.equal(tk.isValidPhone(i), o !== null);
 });
 
+each("lemma", ([i, o]) => assert.equal(tk.lemma(i), o));
+each("segment", ([i, o]) => assert.deepEqual(tk.segment(i), o));
+each("add_suffix", ([w, s, o]) => assert.equal(tk.addSuffix(w, ...s), o));
+each("add_suffix_errors", ([w, s]) => assert.throws(() => tk.addSuffix(w, ...s), RangeError));
+each("lemmatize_text", ([i, o]) => assert.equal(tk.lemmatizeText(i), o));
+each("segment_text", ([i, o]) => assert.equal(tk.segmentText(i), o));
+each("tokenize", ([i, o]) => assert.deepEqual(tk.tokenize(i), o));
+
+test("JS'e özgü: analyze", () => {
+  const a = tk.analyze("evlerimizde")[0];
+  assert.deepEqual([a.lemma, a.pos, a.morphemes, a.segments], ["ev", "N", ["pl", "p1pl", "loc"], ["ev", "ler", "imiz", "de"]]);
+  assert.deepEqual(tk.analyze("qqqq"), []);
+});
+
 test("JS'e özgü: number girdileri", () => {
   assert.equal(tk.numberToWords(1234), "bin iki yüz otuz dört");
   assert.throws(() => tk.numberToWords(1.5), TypeError);

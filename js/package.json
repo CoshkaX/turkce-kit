@@ -1,33 +1,77 @@
 {
   "name": "turkce-kit",
-  "version": "0.1.0",
-  "description": "Türkçe metin araçları (doğru İ/ı dönüşümü, alfabetik sıralama, slug, sayı ve tutarı yazıya çevirme) ve TCKN, VKN, IBAN, plaka, telefon doğrulayıcıları. Sıfır bağımlılık.",
+  "version": "0.2.0",
+  "description": "Türkçe metin araçları: kök bulma (lemma), eklere ayırma, ek ekleme (Ankara'ya, kitabı), doğru İ/ı dönüşümü, alfabetik sıralama, sayıyı/tutarı yazıya çevirme, TCKN/VKN/IBAN/plaka/telefon doğrulama. Büyük CSV/JSONL dataset'leri için komut satırı aracı.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "import": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
-      "require": { "types": "./dist/index.d.cts", "default": "./dist/index.cjs" }
-    }
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./dataset": {
+      "types": "./dist/dataset.d.ts",
+      "default": "./dist/dataset.js"
+    },
+    "./package.json": "./package.json"
   },
-  "files": ["dist", "README.md"],
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
   "sideEffects": false,
   "scripts": {
-    "build": "tsup src/index.ts --format esm,cjs --dts --clean",
-    "typecheck": "tsc --noEmit",
-    "test": "npm run build && node --test test/vectors.test.mjs"
+    "gen": "node scripts/gen-lexicon.mjs",
+    "build": "npm run gen && tsup src/index.ts src/dataset.ts src/cli.ts --format esm --dts --clean && tsup src/index.ts --format cjs --dts",
+    "typecheck": "npm run gen && tsc --noEmit",
+    "test": "npm run build && node --test test/vectors.test.mjs test/dataset.test.mjs"
   },
-  "keywords": ["turkish", "türkçe", "tckn", "vkn", "iban", "slug", "plaka", "sayıyı yazıya", "e-fatura", "typescript"],
+  "keywords": [
+    "turkish",
+    "türkçe",
+    "lemmatizer",
+    "stemmer",
+    "kök bulma",
+    "morphology",
+    "nlp",
+    "dataset",
+    "csv",
+    "tckn",
+    "vkn",
+    "iban",
+    "slug",
+    "plaka",
+    "sayıyı yazıya",
+    "typescript"
+  ],
   "author": "CoshkaX",
   "license": "MIT",
-  "repository": { "type": "git", "url": "git+https://github.com/CoshkaX/turkce-kit.git", "directory": "js" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CoshkaX/turkce-kit.git",
+    "directory": "js"
+  },
   "homepage": "https://github.com/CoshkaX/turkce-kit#readme",
   "bugs": "https://github.com/CoshkaX/turkce-kit/issues",
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=18"
+  },
   "devDependencies": {
     "tsup": "^8.0.0",
-    "typescript": "^5.4.0"
+    "typescript": "^5.4.0",
+    "@types/node": "^20.0.0"
+  },
+  "bin": {
+    "turkce-kit": "dist/cli.js"
   }
 }

@@ -42,3 +42,9 @@ def test_cross_check_with_stdnum():
         assert tk.is_valid_tckn(s) == tckimlik.is_valid(s), s
         v = str(rng.randrange(0, 10**10)).zfill(10)
         assert tk.is_valid_vkn(v) == vkn.is_valid(v), v
+
+
+def test_analyze_details():
+    a = tk.analyze("evlerimizde")[0]
+    assert (a.lemma, a.pos, a.morphemes, a.segments) == ("ev", "N", ("pl", "p1pl", "loc"), ("ev", "ler", "imiz", "de"))
+    assert tk.analyze("qqqq") == []

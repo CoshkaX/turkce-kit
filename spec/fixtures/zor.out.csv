@@ -1,0 +1,10 @@
+id,metin,ad,tc,tel,plaka,iban,tutar,metin_lemma,metin_segment,metin_title,metin_upper,ad_suffix_plural_genitive,ad_slug,ad_ascii,tc_tckn,tel_phone,plaka_plate,iban_iban,tutar_amount_words_USD,tutar_number_words
+1,"Evlerimizdekiler ""geldi""
+ve gittiler",Ankara,10000000146,0532 123 45 67,34abc123,tr330006100519786457841326,"1.234,56",ev gel ve git,"Ev+ler+imiz+de+ki+ler "" gel+di "" ve git+ti+ler","Evlerimizdekiler ""geldi""
+Ve Gittiler","EVLERİMİZDEKİLER ""GELDİ""
+VE GİTTİLER",Ankara'ların,ankara,Ankara,true,+905321234567,34 ABC 123,TR33 0006 1005 1978 6457 8413 26,bin iki yüz otuz dört dolar elli altı sent,
+,,,,,,,,,,,,
+2,İSTANBUL'DA ışık YOKTU!,Ayşe,12345678901,123,00 A 1,XX,abc,İSTANBUL ışık yok,İSTANBUL+'DA ışık YOK+TU !,İstanbul'da Işık Yoktu!,İSTANBUL'DA IŞIK YOKTU!,Ayşe'lerin,ayse,Ayse,false,,,,,
+3,,THY,,,,,THY'lerin,thy,THY,,,,,,
+4,"tırnak""ortada bitti",NATO,,,,,-12.5,tırnak orta bitti,"tırnak "" orta+da bitti","Tırnak""ortada Bitti","TIRNAK""ORTADA BİTTİ",NATO'ların,nato,NATO,,,,,eksi on iki dolar elli sent,
+5,son satır,5,son satır,son satır,Son Satır,SON SATIR,5'lerin,5,5,,,,,,

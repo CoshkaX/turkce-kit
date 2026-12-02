@@ -5,3 +5,4 @@ __pycache__/
 .pytest_cache/
 build/
 .venv/
+js/src/lexicon-data.ts

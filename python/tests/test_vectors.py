@@ -101,3 +101,39 @@ def test_normalize_plate(case):
 def test_normalize_phone(case):
     assert tk.normalize_phone(case[0]) == case[1]
     assert tk.is_valid_phone(case[0]) is (case[1] is not None)
+
+
+@cases("lemma")
+def test_lemma(case):
+    assert tk.lemma(case[0]) == case[1]
+
+
+@cases("segment")
+def test_segment(case):
+    assert tk.segment(case[0]) == case[1]
+
+
+@cases("add_suffix")
+def test_add_suffix(case):
+    assert tk.add_suffix(case[0], *case[1]) == case[2]
+
+
+@cases("add_suffix_errors")
+def test_add_suffix_errors(case):
+    with pytest.raises(ValueError):
+        tk.add_suffix(case[0], *case[1])
+
+
+@cases("lemmatize_text")
+def test_lemmatize_text(case):
+    assert tk.lemmatize_text(case[0]) == case[1]
+
+
+@cases("segment_text")
+def test_segment_text(case):
+    assert tk.segment_text(case[0]) == case[1]
+
+
+@cases("tokenize")
+def test_tokenize(case):
+    assert [list(t) for t in tk.tokenize(case[0])] == case[1]

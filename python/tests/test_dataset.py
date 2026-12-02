@@ -1,0 +1,107 @@
+"""Dataset katmanı ve komut satırı testleri. spec/fixtures içindeki beklenen çıktılar TypeScript
+sürümünde de aynen kullanılır."""
+
+import csv
+import io
+import json
+import os
+from pathlib import Path
+
+import pytest
+
+import turkce_kit as tk
+from turkce_kit import cli
+from turkce_kit.dataset import get_op, op_names, process_file, process_rows
+
+ROOT = Path(__file__).resolve().parents[2]
+FIXTURES = ROOT / "spec" / "fixtures"
+CASES = json.loads((FIXTURES / "cases.json").read_text("utf-8"))
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c["output"] for c in CASES])
+def test_cli_fixtures(case, tmp_path, monkeypatch):
+    monkeypatch.chdir(FIXTURES)
+    out = tmp_path / case["output"]
+    assert cli.main(["process", case["input"], "-o", str(out), "-q", *case["args"]]) == 0
+    assert out.read_bytes() == (FIXTURES / case["output"]).read_bytes()
+
+
+def test_lexicon_copy_is_in_sync():
+    packaged = ROOT / "python" / "src" / "turkce_kit" / "data" / "lexicon.tsv"
+    assert packaged.read_bytes() == (ROOT / "spec" / "lexicon.tsv").read_bytes()
+
+
+def test_process_file_api_and_gzip(tmp_path):
+    src = tmp_path / "girdi.csv.gz"
+    import gzip
+
+    with gzip.open(src, "wt", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["ad", "yorum"])
+        w.writerow(["Ankara", "Kitaplarımızı okuduk"])
+    out = tmp_path / "cikti.csv"
+    stats = process_file(str(src), str(out), pairs=[("yorum", "lemma"), ("ad", "suffix:dative")])
+    assert stats == {"rows": 1, "errors": 0}
+    rows = list(csv.reader(io.StringIO(out.read_text("utf-8"))))
+    assert rows == [["ad", "yorum", "yorum_lemma", "ad_suffix_dative"], ["Ankara", "Kitaplarımızı okuduk", "kitap oku", "Ankara'ya"]]
+
+
+def test_cross_product_and_workers(tmp_path):
+    src = tmp_path / "g.csv"
+    src.write_text("a,b\n" + "".join(f"evlerimizde {i},kitapları\n" for i in range(50)), "utf-8")
+    one, two = tmp_path / "1.csv", tmp_path / "2.csv"
+    process_file(str(src), str(one), columns=["a", "b"], ops=["lemma", "upper"])
+    process_file(str(src), str(two), columns=["a", "b"], ops=["lemma", "upper"], workers=2, chunk_size=7)
+    assert one.read_bytes() == two.read_bytes()
+    assert one.read_text("utf-8").splitlines()[0] == "a,b,a_lemma,a_upper,b_lemma,b_upper"
+
+
+def test_errors_are_counted_and_left_empty(tmp_path):
+    src = tmp_path / "g.csv"
+    src.write_text("t\n\"12,50\"\nabc\n\n", "utf-8")
+    out = tmp_path / "o.csv"
+    stats = process_file(str(src), str(out), ["t"], ["amount_words"])
+    assert stats["errors"] == 1
+    assert out.read_text("utf-8").splitlines()[1:3] == ['"12,50",on iki lira elli kuruş', "abc,"]
+
+
+def test_missing_column_and_unknown_op(tmp_path):
+    src = tmp_path / "g.csv"
+    src.write_text("a,b\n1,2\n", "utf-8")
+    with pytest.raises(ValueError, match="Sütun bulunamadı: c"):
+        process_file(str(src), str(tmp_path / "o.csv"), ["c"], ["lemma"])
+    with pytest.raises(ValueError, match="Bilinmeyen işlem"):
+        process_file(str(src), str(tmp_path / "o.csv"), ["a"], ["yokboyle"])
+    with pytest.raises(ValueError):
+        get_op("suffix:yokboyle")
+
+
+def test_process_rows_and_ops():
+    rows = list(process_rows([{"m": "Gidiyorlardı"}], ["m"], ["lemma", "kök"]))
+    assert rows == [{"m": "Gidiyorlardı", "m_lemma": "git"}]
+    assert "lemma" in op_names()
+    assert get_op("tckn")("10000000146") is True
+
+
+def test_cli_pairs_validation(capsys):
+    assert cli.main(["process", "x.csv", "-o", "y.csv", "--op", "lemma", "-c", "a"]) == 2
+    assert "önce sütun verin" in capsys.readouterr().err
+
+
+def test_cli_text_commands(capsys):
+    cli.main(["lemma", "Kitaplarımızı", "okuyamadık"])
+    cli.main(["suffix", "THY", "yönelme"])
+    assert capsys.readouterr().out == "kitap oku\nTHY'ye\n"
+
+
+@pytest.mark.skipif(os.environ.get("TURKCE_KIT_NO_PARQUET") == "1", reason="parquet kapalı")
+def test_parquet_roundtrip(tmp_path):
+    pa = pytest.importorskip("pyarrow")
+    pq = pytest.importorskip("pyarrow.parquet")
+    src = tmp_path / "g.parquet"
+    pq.write_table(pa.table({"id": [1, 2], "metin": ["Evlerimizdekiler", None]}), src)
+    out = tmp_path / "o.parquet"
+    process_file(str(src), str(out), ["metin"], ["lemma", "segment"])
+    t = pq.read_table(out).to_pydict()
+    assert t["metin_lemma"] == ["ev", None]
+    assert t["metin_segment"] == ["Ev+ler+imiz+de+ki+ler", None]

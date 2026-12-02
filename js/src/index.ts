@@ -16,3 +16,15 @@ export {
   normalizePhone,
   isValidPhone,
 } from "./validators.js";
+export {
+  lemma,
+  lemmatizeText,
+  analyze,
+  segment,
+  segmentText,
+  tokenize,
+  addSuffix,
+  SUFFIXES,
+  type Analysis,
+  type TokenKind,
+} from "./morph.js";

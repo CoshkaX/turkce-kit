@@ -1,0 +1,507 @@
+/**
+ * Büyük veri dosyalarında (CSV, TSV, JSONL) sütun bazlı toplu işleme. Yalnızca Node.js.
+ *
+ *   import { processFile } from "turkce-kit/dataset";
+ *   await processFile("yorumlar.csv", "cikti.csv", { pairs: [["yorum", "lemma"], ["ad", "suffix:dative"]] });
+ *
+ * Dosya akış (stream) olarak okunur, bellekte tutulmaz. Çıktı Python sürümüyle birebir aynıdır.
+ */
+import { createReadStream, createWriteStream } from "node:fs";
+import { createGunzip, createGzip } from "node:zlib";
+import type { Readable, Writable } from "node:stream";
+import { TextDecoder } from "node:util";
+import { lower, title, upper } from "./case.js";
+import { addSuffix, lemmatizeText, segmentText } from "./morph.js";
+import { amountToWords, numberToWords } from "./numbers.js";
+import { slugify, toAscii } from "./text.js";
+import { formatIban, isValidTckn, isValidVkn, normalizePhone, normalizePlate } from "./validators.js";
+
+export type OpFn = (value: string) => string | boolean | null;
+
+function suffixOp(arg: string | null): OpFn {
+  if (!arg) throw new RangeError("suffix işlemi ek adı ister, ör. suffix:dative veya suffix:plural+locative");
+  const names = arg.replace(/,/g, "+").split("+").filter(Boolean);
+  addSuffix("ev", ...names); // geçersiz ek adını baştan yakala
+  return (v) => (v.trim() ? addSuffix(v.trim(), ...names) : "");
+}
+
+function numberWordsOp(v: string): string {
+  const s = v.trim().replace(/ /g, "");
+  if (!/^[+-]?([0-9]+|[0-9]{1,3}(\.[0-9]{3})+)$/.test(s)) throw new RangeError("Geçersiz tam sayı");
+  return numberToWords(BigInt(s.replace(/\./g, "")));
+}
+
+/** İşlem adı -> [açıklama, fabrika(arg)] */
+export const OPS: Record<string, [string, (arg: string | null) => OpFn]> = {
+  lemma: ["Her kelimeyi köküne indirir: 'Kitaplarımızı okuduk' -> 'kitap oku'", () => (v) => lemmatizeText(v)],
+  segment: ["Kelimeleri kök ve eklerine ayırır: 'evlerimizde' -> 'ev+ler+imiz+de' (ayraç: segment:|)",
+    (a) => (v) => segmentText(v, a || "+")],
+  suffix: ["Ek ekler: suffix:dative -> 'Ankara' -> 'Ankara'ya' (birden çok: suffix:plural+locative)", suffixOp],
+  lower: ["Türkçe küçük harf: 'IŞIK' -> 'ışık'", () => lower],
+  upper: ["Türkçe büyük harf: 'istanbul' -> 'İSTANBUL'", () => upper],
+  title: ["Kelime başlarını büyütür: 'ali veli' -> 'Ali Veli'", () => title],
+  ascii: ["Türkçe harfleri ASCII'ye çevirir: 'Çağrı' -> 'Cagri'", () => toAscii],
+  slug: ["URL dostu ad: 'Kâğıt Fiyatları' -> 'kagit-fiyatlari'", (a) => (v) => slugify(v, a || "-")],
+  number_words: ["Tam sayıyı yazıya çevirir: '1234' -> 'bin iki yüz otuz dört'", () => numberWordsOp],
+  amount_words: ["Tutarı yazıya çevirir: '123,45' -> 'yüz yirmi üç lira kırk beş kuruş' (amount_words:USD)",
+    (a) => (v) => amountToWords(v, a || "TRY")],
+  tckn: ["T.C. Kimlik No geçerli mi (true/false)", () => (v) => isValidTckn(v)],
+  vkn: ["Vergi Kimlik No geçerli mi (true/false)", () => (v) => isValidVkn(v)],
+  iban: ["IBAN'ı biçimlendirir, geçersizse boş", () => formatIban],
+  phone: ["Telefonu +90... biçimine getirir, geçersizse boş", () => normalizePhone],
+  plate: ["Plakayı '34 ABC 123' biçimine getirir, geçersizse boş", () => normalizePlate],
+};
+
+export const ALIASES: Record<string, string> = {
+  kok: "lemma", "kök": "lemma", ekler: "segment", ek: "suffix", kucuk: "lower", "küçük": "lower",
+  buyuk: "upper", "büyük": "upper", baslik: "title", "başlık": "title", yaziya: "number_words",
+  "yazıya": "number_words", tutar: "amount_words", telefon: "phone", plaka: "plate",
+};
+
+const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
+
+function splitSpec(spec: string): [string, string | null] {
+  const at = spec.indexOf(":");
+  const rawName = (at >= 0 ? spec.slice(0, at) : spec).trim().toLowerCase();
+  const arg = at >= 0 ? spec.slice(at + 1) : "";
+  const name = own(ALIASES, rawName) ? ALIASES[rawName]! : rawName;
+  if (!own(OPS, name)) throw new RangeError(`Bilinmeyen işlem: '${spec}'. Kullanılabilir işlemler: ${Object.keys(OPS).join(", ")}`);
+  return [name, arg ? arg : null];
+}
+
+/** İşlem adından (ör. `"lemma"`, `"suffix:dative"`) bir fonksiyon döndürür. */
+export function getOp(spec: string): OpFn {
+  const [name, arg] = splitSpec(spec);
+  return OPS[name]![1](arg);
+}
+
+function columnName(column: string, spec: string): string {
+  const [name, arg] = splitSpec(spec);
+  if (arg && (name === "suffix" || name === "amount_words")) return `${column}_${name}_${arg.replace(/[+,]/g, "_")}`;
+  return `${column}_${name}`;
+}
+
+export interface ProcessOptions {
+  columns?: string[];
+  ops?: string[];
+  /** Sütuna özel işlemler: `[["yorum", "lemma"], ["ad", "suffix:dative"]]` */
+  pairs?: [string, string][];
+  inPlace?: boolean;
+  format?: "csv" | "tsv" | "jsonl";
+  encoding?: string;
+  delimiter?: string;
+  bom?: boolean;
+  limit?: number;
+  quiet?: boolean;
+}
+
+interface Target {
+  column: string;
+  fn: OpFn;
+  target: string;
+}
+
+function plan(o: ProcessOptions): { targets: Target[]; columns: string[]; inPlace: boolean } {
+  let pairs = o.pairs;
+  if (!pairs) {
+    if (!o.columns?.length) throw new RangeError("En az bir sütun seçin (columns / -c SÜTUN).");
+    if (!o.ops?.length) throw new RangeError("En az bir işlem seçin (ops / --op İŞLEM).");
+    pairs = o.columns.flatMap((c) => o.ops!.map((op): [string, string] => [c, op]));
+  }
+  if (!pairs.length) throw new RangeError("En az bir sütun ve işlem seçin.");
+  const inPlace = !!o.inPlace;
+  const cols = pairs.map(([c]) => c);
+  if (inPlace && new Set(cols).size !== cols.length) throw new RangeError("in_place ile her sütuna tek işlem uygulanabilir.");
+  return {
+    targets: pairs.map(([c, op]) => ({ column: c, fn: getOp(op), target: inPlace ? c : columnName(c, op) })),
+    columns: [...new Set(cols)],
+    inPlace,
+  };
+}
+
+function apply(fn: OpFn, value: unknown, errors: { n: number }): string | boolean | null {
+  if (value === null || value === undefined || typeof value === "object") return null;
+  const s = typeof value === "string" ? value : String(value);
+  if (!s.trim()) return "";
+  try {
+    return fn(s);
+  } catch (e) {
+    if (e instanceof RangeError || e instanceof TypeError || e instanceof SyntaxError) {
+      errors.n++;
+      return null;
+    }
+    throw e;
+  }
+}
+
+const csvCell = (v: string | boolean | null): string => (v === null ? "" : v === true ? "true" : v === false ? "false" : v);
+
+// ---------------------------------------------------------------------------
+// Okuma / yazma
+// ---------------------------------------------------------------------------
+
+const FORMATS: [string, "csv" | "tsv" | "jsonl"][] = [[".csv", "csv"], [".tsv", "tsv"], [".jsonl", "jsonl"], [".ndjson", "jsonl"]];
+
+export function detectFormat(path: string): "csv" | "tsv" | "jsonl" {
+  let p = path.toLowerCase();
+  if (p.endsWith(".gz")) p = p.slice(0, -3);
+  if (p.endsWith(".parquet")) throw new RangeError("Parquet desteği yalnızca Python sürümünde var: pip install 'turkce-kit[parquet]'");
+  for (const [ext, fmt] of FORMATS) if (p.endsWith(ext)) return fmt;
+  throw new RangeError(`Dosya biçimi anlaşılamadı: '${path}'. format: "csv" | "tsv" | "jsonl" verin.`);
+}
+
+function openIn(path: string): Readable {
+  const raw: Readable = path === "-" ? process.stdin : createReadStream(path);
+  return path.toLowerCase().endsWith(".gz") ? raw.pipe(createGunzip()) : raw;
+}
+
+function openOut(path: string): { stream: Writable; end: () => Promise<void> } {
+  if (path === "-") return { stream: process.stdout, end: async () => {} };
+  const file = createWriteStream(path);
+  const stream: Writable = path.toLowerCase().endsWith(".gz") ? createGzip() : file;
+  if (stream !== file) stream.pipe(file);
+  return {
+    stream,
+    end: () => new Promise<void>((resolve, reject) => {
+      file.on("finish", resolve);
+      file.on("error", reject);
+      stream.end();
+    }),
+  };
+}
+
+/** Girdiyi metin parçaları olarak okur; kodlamayı (UTF-8 / Windows-1254) ilk 64 KB'tan anlar. */
+async function* decodeStream(input: Readable, encoding?: string): AsyncGenerator<string> {
+  let decoder: TextDecoder | null = encoding ? new TextDecoder(normalizeEncoding(encoding)) : null;
+  let pending: Buffer[] = [];
+  let pendingLen = 0;
+  for await (const chunk of input) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as string);
+    if (!decoder) {
+      pending.push(buf);
+      pendingLen += buf.length;
+      if (pendingLen < 1 << 16) continue;
+      const all = Buffer.concat(pending);
+      decoder = new TextDecoder(guessEncoding(all.subarray(0, 1 << 16)));
+      pending = [];
+      yield decoder.decode(all, { stream: true });
+      continue;
+    }
+    yield decoder.decode(buf, { stream: true });
+  }
+  if (!decoder) {
+    const all = Buffer.concat(pending);
+    decoder = new TextDecoder(guessEncoding(all));
+    yield decoder.decode(all, { stream: true });
+  }
+  yield decoder.decode();
+}
+
+function normalizeEncoding(enc: string): string {
+  const e = enc.toLowerCase().replace(/_/g, "-");
+  if (e === "cp1254" || e === "windows1254") return "windows-1254";
+  if (e === "utf-8-sig" || e === "utf8") return "utf-8";
+  return e;
+}
+
+function guessEncoding(head: Buffer): string {
+  try {
+    new TextDecoder("utf-8", { fatal: true }).decode(head);
+    return "utf-8";
+  } catch {
+    // Yarım kalmış son karakteri yok say
+    for (let cut = 1; cut <= 4 && cut < head.length; cut++) {
+      try {
+        new TextDecoder("utf-8", { fatal: true }).decode(head.subarray(0, head.length - cut));
+        return "utf-8";
+      } catch {
+        /* devam */
+      }
+    }
+    return "windows-1254"; // Türkçe Windows / eski Excel
+  }
+}
+
+/** Python csv modülüyle aynı kurallarla (tırnak içinde satır sonu, "" kaçışı) satır üretir. */
+async function* parseCsv(chunks: AsyncIterable<string>, delimiter: string): AsyncGenerator<string[]> {
+  let row: string[] = [];
+  let field = "";
+  let state = 0; // 0: alan başı, 1: alan içi, 2: tırnak içi, 3: tırnak içinde tırnak
+  let skipLf = false;
+  let started = false; // satırda en az bir alan başladı mı
+  for await (const text of chunks) {
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i]!;
+      if (skipLf) {
+        skipLf = false;
+        if (c === "\n") continue;
+      }
+      if (state === 2) {
+        if (c === '"') state = 3;
+        else field += c;
+        continue;
+      }
+      if (state === 3) {
+        if (c === '"') {
+          field += '"';
+          state = 2;
+          continue;
+        }
+        state = 1;
+        if (c !== delimiter && c !== "\n" && c !== "\r") {
+          field += c;
+          continue;
+        }
+      }
+      if (c === delimiter) {
+        row.push(field);
+        field = "";
+        state = 0;
+        started = true;
+      } else if (c === "\n" || c === "\r") {
+        if (started || state !== 0) row.push(field);
+        yield row;
+        row = [];
+        field = "";
+        state = 0;
+        started = false;
+        if (c === "\r") skipLf = true;
+      } else if (state === 0 && c === '"') {
+        state = 2;
+        started = true;
+      } else {
+        field += c;
+        state = 1;
+        started = true;
+      }
+    }
+  }
+  if (started || state !== 0 || field) {
+    row.push(field);
+    yield row;
+  }
+}
+
+function csvLine(fields: string[], delimiter: string): string {
+  if (fields.length === 1 && fields[0] === "") return '""\n';
+  return fields.map((f) => (f.includes(delimiter) || f.includes('"') || f.includes("\n") || f.includes("\r")
+    ? '"' + f.replace(/"/g, '""') + '"' : f)).join(delimiter) + "\n";
+}
+
+function sniffDelimiter(firstLine: string): string {
+  let best = ",";
+  let bestCount = 0;
+  for (const d of [",", ";", "\t", "|"]) {
+    const c = firstLine.split(d).length - 1;
+    if (c > bestCount) {
+      best = d;
+      bestCount = c;
+    }
+  }
+  return best;
+}
+
+/** Python'daki gibi ilk fiziksel satırı (ayraç tahmini için) okuyup akışı geri verir. */
+async function peekFirstLine(chunks: AsyncGenerator<string>): Promise<[string, AsyncGenerator<string>]> {
+  let buf = "";
+  let done = false;
+  while (!/[\r\n]/.test(buf)) {
+    const r = await chunks.next();
+    if (r.done) {
+      done = true;
+      break;
+    }
+    buf += r.value;
+  }
+  const m = /\r\n|\r|\n/.exec(buf);
+  const first = m ? buf.slice(0, m.index + m[0].length) : buf;
+  async function* rest(): AsyncGenerator<string> {
+    if (buf) yield buf;
+    if (!done) yield* chunks;
+  }
+  return [first, rest()];
+}
+
+async function write(stream: Writable, data: string): Promise<void> {
+  if (!stream.write(data)) await new Promise<void>((r) => stream.once("drain", () => r()));
+}
+
+const fmt = (n: number): string => Math.round(n).toLocaleString("en-US").replace(/,/g, ".");
+
+class Progress {
+  start = Date.now();
+  last = 0;
+  rows = 0;
+  constructor(private quiet: boolean) {}
+  add(n: number) {
+    this.rows += n;
+    const now = Date.now();
+    if (this.quiet || now - this.last < 1000 || now - this.start < 1000) return;
+    this.last = now;
+    process.stderr.write(`\r  ${fmt(this.rows)} satır işlendi (${fmt((this.rows * 1000) / (now - this.start))} satır/sn)`);
+  }
+  done() {
+    if (!this.quiet && this.last) process.stderr.write("\r" + " ".repeat(60) + "\r");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// İşleme
+// ---------------------------------------------------------------------------
+
+/**
+ * Bir dosyadaki sütunlara işlemleri uygular ve sonucu yeni dosyaya yazar.
+ * Biçim uzantıdan anlaşılır (`.csv`, `.tsv`, `.jsonl`, `.gz` sıkıştırma dahil).
+ * İşlenemeyen hücreler (ör. geçersiz tutar) boş bırakılır ve `errors` içinde sayılır.
+ */
+export async function processFile(inputPath: string, outputPath: string, options: ProcessOptions): Promise<{ rows: number; errors: number }> {
+  const p = plan(options);
+  const inFmt = options.format ?? (inputPath !== "-" ? detectFormat(inputPath) : "csv");
+  const outFmt = options.format ?? (outputPath !== "-" ? detectFormat(outputPath) : inFmt);
+  if (inFmt !== outFmt && !(inFmt !== "jsonl" && outFmt !== "jsonl")) {
+    throw new RangeError("Girdi ve çıktı aynı türde olmalı (CSV/TSV veya JSONL).");
+  }
+  const progress = new Progress(options.quiet ?? true);
+  const errors = { n: 0 };
+  const out = openOut(outputPath);
+  let rows = 0;
+  const limit = options.limit ?? Infinity;
+  const chunks = decodeStream(openIn(inputPath), options.encoding);
+  try {
+    if (inFmt === "jsonl") {
+      let buf = "";
+      const handle = async (line: string) => {
+        const res = processJsonLine(line, p, errors);
+        if (res !== null) {
+          await write(out.stream, res + "\n");
+          rows++;
+          if (rows % 2000 === 0) progress.add(2000);
+        }
+      };
+      outer: for await (const text of chunks) {
+        buf += text;
+        const parts = buf.split(/\r\n|\r|\n/);
+        buf = parts.pop()!;
+        // "\r" parça sonunda kaldıysa ardından "\n" gelebilir; Python ile aynı bölme için tut
+        if (text.endsWith("\r")) {
+          buf = parts.pop()! + "\r";
+        }
+        for (const line of parts) {
+          if (rows >= limit) break outer;
+          await handle(line);
+        }
+      }
+      if (buf && rows < limit) await handle(buf.replace(/\r$/, ""));
+    } else {
+      const [first, rest] = await peekFirstLine(chunks);
+      const delimiter = options.delimiter ?? (inFmt === "tsv" ? "\t" : sniffDelimiter(first));
+      const outDelim = outFmt === "tsv" ? "\t" : inFmt === "csv" ? delimiter : ",";
+      const reader = parseCsv(rest, delimiter);
+      const h = await reader.next();
+      if (h.done) throw new RangeError("Dosya boş.");
+      const header = h.value;
+      if (header.length && header[0]!.startsWith("﻿")) header[0] = header[0]!.slice(1);
+      const missing = p.columns.filter((c) => !header.includes(c));
+      if (missing.length) throw new RangeError(`Sütun bulunamadı: ${missing.join(", ")}. Dosyadaki sütunlar: ${header.join(", ")}`);
+      const idx = p.targets.map((t) => header.indexOf(t.column));
+      if (options.bom) await write(out.stream, "﻿");
+      await write(out.stream, csvLine([...header, ...(p.inPlace ? [] : p.targets.map((t) => t.target))], outDelim));
+      for await (const row of reader) {
+        if (rows >= limit) break;
+        const next = [...row];
+        const extra: string[] = [];
+        p.targets.forEach((t, k) => {
+          const ci = idx[k]!;
+          const res = csvCell(apply(t.fn, ci < row.length ? row[ci] : "", errors));
+          if (p.inPlace) {
+            if (ci < next.length) next[ci] = res;
+          } else extra.push(res);
+        });
+        await write(out.stream, csvLine([...next, ...extra], outDelim));
+        rows++;
+        if (rows % 2000 === 0) progress.add(2000);
+      }
+    }
+  } finally {
+    await out.end();
+  }
+  progress.done();
+  return { rows, errors: errors.n };
+}
+
+const dumps = (v: unknown): string => JSON.stringify(v);
+
+/**
+ * Üst düzey JSON nesnesini [ham anahtar, anahtar, ham değer] üçlülerine böler. Değerlerin metni
+ * olduğu gibi korunur; böylece büyük sayılar ve 1.0 gibi biçimler bozulmaz.
+ */
+function members(text: string): [string, string, string][] {
+  const out: [string, string, string][] = [];
+  const n = text.length;
+  let i = text.indexOf("{") + 1;
+  const ws = (j: number) => {
+    while (j < n && " \t\r\n".includes(text[j]!)) j++;
+    return j;
+  };
+  const stringEnd = (j: number) => {
+    j++;
+    while (text[j] !== '"') j += text[j] === "\\" ? 2 : 1;
+    return j + 1;
+  };
+  for (;;) {
+    i = ws(i);
+    if (text[i] === "}") return out;
+    const kEnd = stringEnd(i);
+    const keyRaw = text.slice(i, kEnd);
+    i = ws(ws(kEnd) + 1);
+    const start = i;
+    let depth = 0;
+    for (;;) {
+      const c = text[i]!;
+      if (c === '"') {
+        i = stringEnd(i);
+        continue;
+      }
+      if (c === "{" || c === "[") depth++;
+      else if (c === "}" || c === "]") {
+        if (depth === 0) break;
+        depth--;
+      } else if (c === "," && depth === 0) break;
+      i++;
+    }
+    out.push([keyRaw, JSON.parse(keyRaw) as string, text.slice(start, i).replace(/[ \t\r\n]+$/, "")]);
+    if (text[i] === ",") i++;
+  }
+}
+
+/** Nesnenin yalnızca değişen alanlarını değiştirir, yenileri sona ekler. */
+function rebuild(text: string, results: [string, unknown][]): string {
+  const next = new Map(results);
+  const ms = members(text).map(([kr, k, vr]): [string, string, string] => [kr, k, next.has(k) ? dumps(next.get(k)) : vr]);
+  const present = new Set(ms.map(([, k]) => k));
+  for (const [t, v] of results) {
+    if (!present.has(t)) {
+      ms.push([dumps(t), t, dumps(v)]);
+      present.add(t);
+    }
+  }
+  return "{" + ms.map(([kr, , vr]) => kr + ":" + vr).join(",") + "}";
+}
+
+function processJsonLine(line: string, p: ReturnType<typeof plan>, errors: { n: number }): string | null {
+  const stripped = line.trim();
+  if (!stripped) return null;
+  const obj = JSON.parse(stripped) as unknown;
+  if (obj === null || typeof obj !== "object" || Array.isArray(obj)) throw new RangeError("JSONL satırları nesne ({...}) olmalı");
+  const rec = obj as Record<string, unknown>;
+  const results = p.targets.map((t): [string, unknown] => [t.target, apply(t.fn, own(rec, t.column) ? rec[t.column] : null, errors)]);
+  if (!p.inPlace && stripped.endsWith("}") && !results.some(([t]) => own(rec, t))) {
+    // Orijinal satırı bozmadan yeni alanları sona ekle (sayı biçimleri vb. korunur)
+    const body = stripped.slice(0, -1).trimEnd();
+    const sep = body.endsWith("{") ? "" : ",";
+    return body + sep + results.map(([t, v]) => dumps(t) + ":" + dumps(v)).join(",") + "}";
+  }
+  return rebuild(stripped, results);
+}
+
+export { fmt as formatCount };
