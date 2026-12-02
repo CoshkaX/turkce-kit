@@ -1,0 +1,45 @@
+"""turkce-kit: Türkçe metin araçları ve Türkiye'ye özgü doğrulayıcılar.
+
+Python ve TypeScript sürümleri aynı API'yi sunar ve aynı test
+vektörlerinden geçer.
+"""
+
+from ._case import equals_ignore_case, lower, title, upper
+from ._numbers import CURRENCIES, amount_to_words, number_to_words
+from ._sort import compare, sort, sort_key
+from ._text import slugify, to_ascii
+from ._validators import (
+    format_iban,
+    is_valid_iban,
+    is_valid_phone,
+    is_valid_plate,
+    is_valid_tckn,
+    is_valid_vkn,
+    normalize_phone,
+    normalize_plate,
+)
+
+__version__ = "0.1.0"
+
+__all__ = [
+    "lower",
+    "upper",
+    "title",
+    "equals_ignore_case",
+    "sort_key",
+    "compare",
+    "sort",
+    "to_ascii",
+    "slugify",
+    "number_to_words",
+    "amount_to_words",
+    "CURRENCIES",
+    "is_valid_tckn",
+    "is_valid_vkn",
+    "is_valid_iban",
+    "format_iban",
+    "normalize_plate",
+    "is_valid_plate",
+    "normalize_phone",
+    "is_valid_phone",
+]
