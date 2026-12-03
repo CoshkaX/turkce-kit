@@ -1553,6 +1553,34 @@
     [
       "",
       ""
+    ],
+    [
+      "Su anda bir bardak su ictim.",
+      "Şu anda bir bardak su içtim."
+    ],
+    [
+      "On yil once on plana cikti.",
+      "On yıl önce ön plana çıktı."
+    ],
+    [
+      "Yani bunun yani sira baska seyler de var.",
+      "Yani bunun yanı sıra başka şeyler de var."
+    ],
+    [
+      "Toplantiya onbes kisi katildi.",
+      "Toplantıya onbeş kişi katıldı."
+    ],
+    [
+      "TCK'nin ilgili maddesi MHK'yi ilgilendiriyor.",
+      "TCK'nın ilgili maddesi MHK'yı ilgilendiriyor."
+    ],
+    [
+      "Su içtim ve kanepede oturuyordu, şu an uyuyor.",
+      "Su içtim ve kanepede oturuyordu, şu an uyuyor."
+    ],
+    [
+      "Yuruyus yaptik, donuste cok yorulduk.",
+      "Yürüyüş yaptık, dönüşte çok yorulduk."
     ]
   ],
   "mask_pii": [

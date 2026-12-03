@@ -9,7 +9,7 @@ import { SUFFIXES, addSuffix, deasciify, lemmatizeText, segmentText } from "./mo
 import { maskPii } from "./pii.js";
 import { hyphenate } from "./syllable.js";
 
-const VERSION = "0.3.0";
+const VERSION = "0.2.0";
 
 const HELP = `kullanım: turkce-kit KOMUT ...
 

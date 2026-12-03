@@ -235,7 +235,7 @@ COST = {
     "ip": 1.1, "arak": 1.1, "inca": 1.1, "ali": 1.2, "madan": 1.1, "dikce": 1.1, "maksizin": 1.3,
     "asiya": 1.5, "a": 1.8,
     "pass": 1.3, "caus": 1.5, "recip": 2.0,
-    "ness": 2.5, "with": 2.5, "without": 2.5, "agt": 2.5, "agtv": 2.5, "dim": 2.5, "become": 2.5, "make": 2.5,
+    "ness": 2.5, "with": 2.5, "without": 2.5, "agt": 2.5, "agtv": 2.5, "vnis": 2.5, "like": 2.5, "rel": 2.5, "dim": 2.5, "become": 2.5, "make": 2.5,
 }
 NOMINAL_COPULA_COST = 1.5  # isimden sonra ek-fiil (evdeydi, öğretmenim) daha seyrek
 
@@ -256,8 +256,9 @@ PERS_A = [("a1sg", "(y)Im"), ("a2sg", "sIn"), ("a1pl", "(y)Iz"), ("a2pl", "sInIz
 PERS_B = [("a1sg", "m"), ("a2sg", "n"), ("a1pl", "k"), ("a2pl", "nIz"), ("a3pl", "lAr")]
 # -lI, -sIz, -CI, -IcI ile türeyen kelimeler (önemli, evsiz, kitapçı, okuyucu) tanınır ama sözlük
 # kuralı gereği kendi başına kelimedir: lemma() bu türetmeleri soymaz ("önemlidir" -> "önemli").
-NOM_DERIV = [("ness", "lIK"), ("dim", "CIK"), ("with", "lI"), ("without", "sIz"), ("agt", "CI")]
-_KEPT_DERIV = {"with", "without", "agt", "agtv"}
+NOM_DERIV = [("ness", "lIK"), ("dim", "CIK"), ("with", "lI"), ("without", "sIz"), ("agt", "CI"),
+             ("like", "sI"), ("rel", "sAl")]
+_KEPT_DERIV = {"with", "without", "agt", "agtv", "like", "rel"}
 NOM_TO_VERB = [("become", "lAş"), ("make", "lA")]
 CONVERBS = [("ip", "(y)Ip"), ("arak", "(y)ArAK"), ("inca", "(y)IncA"), ("ali", "(y)AlI"), ("madan", "mAdAn"),
             ("dikce", "DIKçA"), ("maksizin", "mAksIzIn"), ("asiya", "(y)AsIyA"), ("a", "(y)A")]
@@ -322,7 +323,8 @@ _FINITE = [
 S["VERB"] = (_FINITE + [_m("aor", "AOR", "TAM_KEN"), _m("neg", "mA", "NEG"), _m("abil", "(y)Abil", "VERB2"),
                         _m("negabil", "(y)AmA", "NEG"), _m("negprog", "mIyor", "TAM"), _m("negabilprog", "(y)AmIyor", "TAM"),
                         _m("pass", "PASS", "VERB", True), _m("caus", "CAUS", "VERB", True),
-                        _m("recip", "Iş", "VERB", True), _m("agtv", "(y)IcI", "NOM", True)])
+                        _m("recip", "Iş", "VERB", True), _m("agtv", "(y)IcI", "NOM", True),
+                        _m("vnis", "(y)Iş", "NOM", True)])
 S["VERB2"] = _FINITE + [_m("aor", "Ir", "TAM_KEN"), _m("neg", "mA", "NEG"), _m("negprog", "mIyor", "TAM")]
 S["NEG"] = [m for m in _FINITE if m.name not in ("prog", "ken")] + [
     _m("aorneg", "z", "AORNEG"), _m("a1sg", "m", "END"), _m("a1pl", "yIz", "END")]
@@ -892,7 +894,7 @@ def _ascii_index() -> Dict[str, List[Tuple[str, Variant]]]:
 
 
 _FORMS: Optional[Dict[str, int]] = None
-FORM_BONUS = 2.0  # en sık biçimler listesinde olan yazım (başında > basında) için
+FORM_BONUS = 3.0  # en sık biçimler listesinde olan yazım (başında > basında) için
 
 
 def _forms() -> Dict[str, int]:
@@ -911,11 +913,30 @@ def _form_bonus(surface: str) -> float:
     rank = forms.get(surface)
     if rank is None:
         return 0.0
-    return FORM_BONUS * (1.0 - 0.5 * rank / len(forms))
+    return FORM_BONUS * (1.0 - rank / len(forms))
+
+
+_FORM_LEMMA_RANK: Optional[Dict[str, int]] = None
+
+
+def _form_lemma_rank() -> Dict[str, int]:
+    """Sık biçimler listesindeki her kelimenin kökü -> en sık biçiminin sırası (oturuyor -> otur)."""
+    global _FORM_LEMMA_RANK
+    if _FORM_LEMMA_RANK is None:
+        out: Dict[str, int] = {}
+        for w, i in _forms().items():
+            found = _analyze_lower(w, False)
+            if found:
+                out.setdefault(found[0].lemma, i + 1)
+        _FORM_LEMMA_RANK = out
+    return _FORM_LEMMA_RANK
 
 
 def _lemma_rank(lem: str) -> int:
     ranks = [e.rank for e in _by_lemma().get(lower(lem), []) if e.rank]
+    fr = _form_lemma_rank().get(lem)
+    if fr is not None:
+        ranks.append(fr)
     return min(ranks) if ranks else 10**6
 
 
@@ -966,10 +987,20 @@ def _best_surface(original: str, capitalized: bool) -> Optional[str]:
         # Girdide olmayan şapka eklenmez (milli -> milli, millî değil)
         out = "".join(t if o in "âîû" else _FOLD.get(t, t) for o, t in zip(low, surf))
         score = found[0].cost - _form_bonus(out)
-        key = (math.floor(score * 1e6 + 0.5), _lemma_rank(found[0].lemma), out)
+        # Eşitlikte Türkçe harfi çok olan yazım (kır > kir, başak > basak): ASCII metinde daha olası
+        changed = sum(1 for o, t in zip(asc, out) if o != t)
+        key = (math.floor(score * 1e6 + 0.5), _lemma_rank(found[0].lemma), -changed, out)
         if best is None or key < best[0]:
             best = (key, out)
     return best[1] if best else None
+
+
+def _spoken_root(root: str) -> str:
+    """Ek uyumu için kökün okunuşu: ünlüsüz kısaltmalar harf adıyla okunur (TCK -> "tcka", CHP -> "chpe")."""
+    low = lower(root)
+    if root == upper(root) and not any(c in "aeıioöuü" for c in low) and low[-1:].isalpha():
+        return low + ("a" if low[-1] == "k" else "e")
+    return low
 
 
 @lru_cache(maxsize=200_000)
@@ -989,7 +1020,7 @@ def deasciify_word(word: str) -> str:
             return fixed_root + word[k:]
         found: list = []
         low_rest = _ascii_lower(rest)
-        _walk(_ascii(low_rest), 0, "NOM", lower(fixed_root), False, None, None, 0, found, [], [], 0.0, 0, 8, True)
+        _walk(_ascii(low_rest), 0, "NOM", _spoken_root(fixed_root), False, None, None, 0, found, [], [], 0.0, 0, 8, True)
         best = None
         for _, segs, cost, _ in found:
             surf = "".join(segs)
@@ -1001,7 +1032,47 @@ def deasciify_word(word: str) -> str:
     if not all(c.isalpha() for c in word):
         return word
     surf = _best_surface(word, _is_capitalized(word))
+    if surf is None:
+        surf = _numeral_compound(_ascii_lower(word))
     return _restore_case(word, surf) if surf else word
+
+
+# Bitişik yazılmış sayılar (onbeş, ikiyüzkırkyedi, ikibinüç): ASCII yazım -> Türkçe yazım
+_NUMERALS = {"bir": "bir", "iki": "iki", "uc": "üç", "dort": "dört", "bes": "beş", "alti": "altı", "yedi": "yedi",
+             "sekiz": "sekiz", "dokuz": "dokuz", "on": "on", "yirmi": "yirmi", "otuz": "otuz", "kirk": "kırk",
+             "elli": "elli", "altmis": "altmış", "yetmis": "yetmiş", "seksen": "seksen", "doksan": "doksan",
+             "yuz": "yüz", "bin": "bin", "milyon": "milyon", "milyar": "milyar"}
+
+
+def _numeral_compound(low: str) -> Optional[str]:
+    """Bitişik sayı: baştaki parçalar sayı kelimesi, son parça ekli bir sayı olabilir (onbeşinci)."""
+    asc = _ascii(low)
+    n = len(asc)
+
+    def go(i: int, parts: int) -> Optional[str]:
+        for k in range(min(n, i + 6), i + 1, -1):
+            piece = asc[i:k]
+            tr = _NUMERALS.get(piece)
+            if tr is None:
+                continue
+            if k == n:
+                return tr if parts >= 1 else None
+            rest = go(k, parts + 1)
+            if rest is not None:
+                return tr + rest
+        if parts >= 1 and i < n:
+            # son parça: ekli sayı (beşinci, yediye, üçte)
+            last = _best_surface(asc[i:], False)
+            if last is not None and any(last.startswith(t) for t in _NUMERALS.values()):
+                return last
+        return None
+
+    out = go(0, 0)
+    if out is None or len(out) != n:
+        return None
+    if any(o != a and o != t for o, a, t in zip(low, asc, out)):
+        return None
+    return out
 
 
 def _word_spans(text: str) -> List[Tuple[int, int]]:
@@ -1074,8 +1145,10 @@ def deasciify(text: str) -> str:
     ``"Cok guzel bir gun gecirdik, Istanbul'da hava sicakti." ->
     "Çok güzel bir gün geçirdik, İstanbul'da hava sıcaktı."``
 
-    - Her kelime tek başına değerlendirilir; birden çok doğru yazım varsa (aci: acı / açı)
-      en sık kullanılanı seçilir. Ayrı yazılan soru eki önceki kelimeye uydurulur (geldin mi, yaptın mı).
+    - Birden çok doğru yazım varsa (aci: acı / açı) en sık kullanılanı seçilir; su/şu, on/ön,
+      yani/yanı gibi sık belirsizliklerde sonraki kelimeye bakılır. Ayrı yazılan soru eki önceki
+      kelimeye uydurulur (geldin mi, yaptın mı). Bitişik sayılar (onbes -> onbeş) da düzeltilir.
+    - Cümle zaten Türkçe karakterlerle yazılmışsa kendi haliyle geçerli ASCII kelimeler değişmez.
     - Zaten Türkçe karakterle yazılmış harfler değişmez; tanınmayan kelimelere dokunulmaz.
     - E-posta ve web adresleri, tek harflik kelimeler ve kelimelerinin çoğu Türkçe olarak
       tanınmayan cümleler (ör. İngilizce) olduğu gibi bırakılır.
@@ -1084,6 +1157,7 @@ def deasciify(text: str) -> str:
     spans = [(a, b) for a, b in _word_spans(text) if not any(s0 <= a < s1 for s0, s1 in skip)]
     # Cümle cümle: kelimelerin yarısından azı Türkçe tanınıyorsa (en az 3 kelimelik cümlede) dokunma.
     keep = [True] * len(spans)
+    typed = [False] * len(spans)  # cümle zaten Türkçe karakterle yazılmış
     group: List[int] = []
     last = 0
     for idx, (a, b) in enumerate(spans + [(len(text), len(text))]):
@@ -1094,23 +1168,85 @@ def deasciify(text: str) -> str:
                 if known * 2 < len(words):
                     for i in group:
                         keep[i] = False
+            # Kelimelerin en az dörtte biri (en az 2) Türkçe harf içeriyorsa metin Türkçe klavyeyle
+            # yazılmıştır: ASCII kelime kendi haliyle geçerliyse (su, oturuyor) değiştirilmez.
+            tr = sum(1 for i in words if any(c in _TURKISH_CHARS for c in text[spans[i][0]:spans[i][1]]))
+            if tr >= 2 and tr * 4 >= len(words):
+                for i in group:
+                    typed[i] = True
             group = []
         if idx < len(spans):
             group.append(idx)
             last = b
-    parts = []
+    fixed_words: List[str] = []
     last = 0
     prev = ""
-    for (start, end), ok in zip(spans, keep):
+    for i, ((start, end), ok) in enumerate(zip(spans, keep)):
         gap = text[last:start]
         word = text[start:end]
         fixed = word
-        if ok and end - start > 1:
+        if ok and end - start > 1 and not (typed[i] and _valid_as_is(word)):
             q = _question_particle(word, prev) if prev and last and not gap.strip() else None
             fixed = q if q is not None else deasciify_word(word)
-        parts.append(gap)
-        parts.append(fixed)
+        fixed_words.append(fixed)
         prev = fixed
+        last = end
+    # Bağlama bakan küçük kurallar (su/şu, on/ön, yani/yanı): sonraki kelimeye göre
+    for i, ((start, end), ok) in enumerate(zip(spans, keep)):
+        if not ok or end - start > 4 or typed[i]:
+            continue
+        nxt = None
+        if i + 1 < len(spans) and not any(c in _SENTENCE_END for c in text[end:spans[i + 1][0]]):
+            nxt = fixed_words[i + 1]
+        alt = _context_choice(text[start:end], nxt)
+        if alt is not None:
+            fixed_words[i] = alt
+    parts = []
+    last = 0
+    for (start, end), fixed in zip(spans, fixed_words):
+        parts.append(text[last:start])
+        parts.append(fixed)
         last = end
     parts.append(text[last:])
     return "".join(parts)
+
+
+_TURKISH_CHARS = set("çğıöşüÇĞİÖŞÜ")
+
+
+def _valid_as_is(word: str) -> bool:
+    """Kelime yazıldığı haliyle (ASCII) geçerli bir Türkçe kelime mi?"""
+    if not all(c.isalpha() for c in word) or any(c in _TURKISH_CHARS for c in word):
+        return False
+    return bool(_analyze_lower(_ascii_lower(word), _is_capitalized(word)))
+
+
+# "ön" ancak bu kelimelerden önce (ön plan, ön sıra, ön koşul...); öbür durumlarda sayı "on"
+_ON_FRONT = ("plan", "sira", "sart", "kosul", "yargi", "hazirlik", "odeme", "gorusme", "secim", "inceleme",
+             "calisma", "kapi", "cam", "bahce", "ayak", "koltuk", "taraf", "cephe", "soz", "kayit", "izin",
+             "rapor", "bilgi", "test", "onay", "eleme", "teker", "deger", "gorus", "kosu", "hat", "yuz",
+             "kol", "dis", "ic", "safha", "asama", "hesap", "protokol", "anlasma", "lisans")
+# Sonraki kelime bunlardan biriyse "su" (su ile, su gibi, su ve ...); "şu" işaret sıfatıdır
+_SU_NEXT = {"ve", "ile", "gibi", "da", "de", "icin", "ya", "veya", "yoksa", "bile", "mi", "ki", "dahi"}
+
+
+def _context_choice(word: str, nxt: Optional[str]) -> Optional[str]:
+    """Tek başına belirsiz birkaç sık kelimede sonraki kelimeye bakarak seçim yapar."""
+    if not all("a" <= c <= "z" or "A" <= c <= "Z" for c in word):
+        return None
+    low = word.lower()
+    n = _ascii(_ascii_lower(nxt)) if nxt else None
+    if low == "yani":
+        choice = "yanı" if n in ("sira", "sirada") else "yani"
+    elif low == "on":
+        choice = "ön" if n and n.startswith(_ON_FRONT) else "on"
+    elif low == "su":
+        if n is None or n in _SU_NEXT:
+            choice = "su"
+        else:
+            found = _analyze_lower(lower(nxt), _is_capitalized(nxt)) if nxt.isalpha() else []
+            # "su" sonrası fiil (su içtim) ya da iyelikli isim (su bardağı); "şu" ise ismi niteler (şu an)
+            choice = "su" if found and (found[0].pos == "V" or any(m in ("p3sg", "p3pl") for m in found[0].morphemes)) else "şu"
+    else:
+        return None
+    return _restore_case(word, choice)

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "turkce-kit"
-version = "0.3.0"
+version = "0.2.0"
 description = "Türkçe metin araçları: Türkçe karakter düzeltme (cok guzel -> çok güzel), kişisel veri maskeleme (KVKK), kök bulma, eklere ayırma, ek ekleme, heceleme, doğru İ/ı dönüşümü, sayıyı/tutarı yazıya çevirme, TCKN/VKN/IBAN doğrulama. Büyük CSV/JSONL/Parquet dataset'leri için komut satırı aracı."
 readme = "README.md"
 requires-python = ">=3.10"

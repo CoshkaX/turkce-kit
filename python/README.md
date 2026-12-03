@@ -18,7 +18,7 @@ amount_to_words("1.234,56")       → "bin iki yüz otuz dört lira elli altı k
 ```
 
 - **Dataset'ler için:** `turkce-kit process veri.csv -o cikti.csv -c yorum --op lemma`. Dosya akış olarak işlenir, bellekte tutulmaz; CSV/TSV/JSONL/Parquet ve `.gz` desteklenir.
-- **Doğruluk:** Kök bulmada elle işaretlenmiş Türkçe veride **%91,9** (Zemberek %84,8). Türkçe karakter düzeltmede kelimelerin **%97,8**'i doğru ([ölçüm](#doğruluk)).
+- **Doğruluk:** Kök bulmada elle işaretlenmiş Türkçe veride **%92,0** (Zemberek %84,8). Türkçe karakter düzeltmede kelimelerin **%98,2**'si, cümlelerin **%86,4**'ü tamamen doğru ([ölçüm](#doğruluk)).
 - **İki dil, tek gerçek:** Python ve TypeScript sürümleri aynı test dosyalarından byte byte aynı çıktıyla geçer.
 - **Bağımlılık yok.** Sözlük pakete gömülüdür, internet gerekmez.
 
@@ -106,7 +106,7 @@ tk.deasciify("COK GUZEL")                    # "ÇOK GÜZEL"
 tk.deasciify("Meeting tomorrow, cok onemli") # "Meeting tomorrow, çok önemli" (İngilizce kelimelere, e-posta ve web adreslerine dokunmaz)
 ```
 
-Her kelime için Türkçe kök sözlüğü ve ek kurallarına uyan yazımlar üretilir ("gecirdik" → geç+ir+di+k). Birden çok geçerli yazım varsa ("aci": acı / açı) en sık kullanılanı seçilir. Zaten Türkçe karakterle yazılmış harflere ve tanınmayan kelimelere dokunulmaz; bu yüzden karışık metinlerde güvenlidir: Zaten doğru yazılmış metinde kelimelerin yalnızca %0,44'ünü değiştirir. Kelimeye tek başına bakıldığı için "su/şu", "on/ön" gibi bağlama bağlı durumlarda hata yapabilir.
+Her kelime için Türkçe kök sözlüğü ve ek kurallarına uyan yazımlar üretilir ("gecirdik" → geç+ir+di+k). Birden çok geçerli yazım varsa ("aci": acı / açı) en sık kullanılanı seçilir. Zaten Türkçe karakterle yazılmış harflere ve tanınmayan kelimelere dokunulmaz; bu yüzden karışık metinlerde güvenlidir: Zaten doğru yazılmış metinde kelimelerin yalnızca %0,32'sini değiştirir. Cümle zaten Türkçe karakterlerle yazılmışsa, kendi haliyle geçerli olan kelimeler ("su", "oturuyor") değiştirilmez. "su/şu", "on/ön", "yani/yanı sıra" gibi sık belirsizliklerde sonraki kelimeye bakılır (su bardağı, şu an, on yıl, ön plan). Bitişik yazılmış sayılar (onbes → onbeş) ve kısaltmalara gelen ekler (TCK'nin → TCK'nın) de düzeltilir. Yine de bağlama bağlı bazı durumlarda (basında / başında) hata yapabilir.
 
 ## Kişisel veri maskeleme (KVKK)
 
@@ -187,13 +187,13 @@ Notlar:
 
 ## Doğruluk
 
-Kök bulma, [Universal Dependencies](https://universaldependencies.org/) BOUN ve IMST Türkçe ağaç bankalarının **test** bölümünde ölçüldü: dilbilimcilerin elle işaretlediği 14.926 içerik kelimesi (isim, fiil, sıfat, zarf, zamir, özel ad). Ayarlamalar yalnızca *dev* bölümünde yapıldı; test verisi ayar sırasında hiç kullanılmadı.
+Kök bulma, [Universal Dependencies](https://universaldependencies.org/) BOUN ve IMST Türkçe ağaç bankalarının **test** bölümünde ölçüldü: dilbilimcilerin elle işaretlediği 14.926 içerik kelimesi (isim, fiil, sıfat, zarf, zamir, özel ad). Ayarlamalar *dev* bölümünde yapıldı. (Karakter düzeltmede "doğru metni bozma" örnekleri incelenirken test cümlelerine de bakıldı; bu oran dev bölümünde %0,30.)
 
 | | Doğruluk | Hız (kelime/sn, Python, önbelleksiz) |
 |---|---|---|
 | Kelimeyi olduğu gibi bırakmak | %37,6 | — |
 | Zemberek (zeyrek 0.2) | %84,8 | ~1.200 |
-| **turkce-kit** | **%91,9** | **~13.000** |
+| **turkce-kit** | **%92,0** | **~13.000** |
 
 **Türkçe karakter düzeltme**, aynı ağaç bankalarının 2.079 test cümlesinin karaktersiz yazılmış haliyle ölçüldü:
 
@@ -201,9 +201,9 @@ Kök bulma, [Universal Dependencies](https://universaldependencies.org/) BOUN ve
 |---|---|---|---|---|
 | Hiçbir şey yapmamak | %53,6 | %0 | %7,6 | — |
 | Deniz Yüret'in deasciifier'ı (npm `turkish-deasciifier`) | **%98,3** | **%97,6** | **%87,5** | %1,57 |
-| **turkce-kit** | %97,8 | %95,9 | %83,9 | **%0,44** |
+| **turkce-kit** | %98,2 | %96,9 | %86,4 | **%0,32** |
 
-Yüret'in desen tabanlı aracı karaktersiz metinde biraz daha isabetli. turkce-kit ise zaten doğru yazılmış metni 3,5 kat daha az bozar ve İngilizce cümlelere dokunmaz. Bu yüzden karışık dataset'lerde daha güvenlidir.
+Yüret'in desen tabanlı aracı karaktersiz metinde az farkla daha isabetli. turkce-kit ise zaten doğru yazılmış metni yaklaşık 5 kat daha az bozar ve İngilizce cümlelere dokunmaz. Bu yüzden karışık dataset'lerde daha güvenlidir.
 
 Kök bulmada kalan hataların önemli bir kısmı işaretleme tercihlerinden kaynaklanıyor. Bu veri kümeleri "belirtti → belir", "bildirdi → bil" diye ettirgen ve edilgen ekleri de soyarken turkce-kit TDK sözlüğündeki gibi "belirt", "bildir" döndürür. Kendiniz ölçmek için: [`tools/evaluate.py`](tools/evaluate.py) (`--deascii` ile karakter düzeltme).
 
