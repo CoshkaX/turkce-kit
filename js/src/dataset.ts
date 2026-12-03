@@ -11,7 +11,9 @@ import { createGunzip, createGzip } from "node:zlib";
 import type { Readable, Writable } from "node:stream";
 import { TextDecoder } from "node:util";
 import { lower, title, upper } from "./case.js";
-import { addSuffix, lemmatizeText, segmentText } from "./morph.js";
+import { addSuffix, deasciify, lemmatizeText, segmentText } from "./morph.js";
+import { maskPii } from "./pii.js";
+import { hyphenate } from "./syllable.js";
 import { amountToWords, numberToWords } from "./numbers.js";
 import { slugify, toAscii } from "./text.js";
 import { formatIban, isValidTckn, isValidVkn, normalizePhone, normalizePlate } from "./validators.js";
@@ -23,6 +25,13 @@ function suffixOp(arg: string | null): OpFn {
   const names = arg.replace(/,/g, "+").split("+").filter(Boolean);
   addSuffix("ev", ...names); // geçersiz ek adını baştan yakala
   return (v) => (v.trim() ? addSuffix(v.trim(), ...names) : "");
+}
+
+function maskOp(arg: string | null): OpFn {
+  const parts = (arg ?? "").replace(/,/g, "+").split("+").filter(Boolean);
+  const types = parts.length ? parts : undefined;
+  maskPii("", types); // geçersiz tür adını baştan yakala
+  return (v) => maskPii(v, types);
 }
 
 function numberWordsOp(v: string): string {
@@ -37,6 +46,9 @@ export const OPS: Record<string, [string, (arg: string | null) => OpFn]> = {
   segment: ["Kelimeleri kök ve eklerine ayırır: 'evlerimizde' -> 'ev+ler+imiz+de' (ayraç: segment:|)",
     (a) => (v) => segmentText(v, a || "+")],
   suffix: ["Ek ekler: suffix:dative -> 'Ankara' -> 'Ankara'ya' (birden çok: suffix:plural+locative)", suffixOp],
+  deascii: ["Türkçe karakterleri düzeltir: 'cok guzel' -> 'çok güzel'", () => deasciify],
+  mask: ["Kişisel verileri maskeler: TCKN, IBAN, telefon, e-posta, kart, plaka (mask:tckn+phone ile seçilir)", maskOp],
+  syllables: ["Heceler: 'kitaplarımız' -> 'ki-tap-la-rı-mız' (ayraç: syllables:·)", (a) => (v) => hyphenate(v, a || "-")],
   lower: ["Türkçe küçük harf: 'IŞIK' -> 'ışık'", () => lower],
   upper: ["Türkçe büyük harf: 'istanbul' -> 'İSTANBUL'", () => upper],
   title: ["Kelime başlarını büyütür: 'ali veli' -> 'Ali Veli'", () => title],
@@ -53,6 +65,8 @@ export const OPS: Record<string, [string, (arg: string | null) => OpFn]> = {
 };
 
 export const ALIASES: Record<string, string> = {
+  turkce: "deascii", "türkçe": "deascii", duzelt: "deascii", "düzelt": "deascii", maskele: "mask",
+  kvkk: "mask", hece: "syllables", heceler: "syllables",
   kok: "lemma", "kök": "lemma", ekler: "segment", ek: "suffix", kucuk: "lower", "küçük": "lower",
   buyuk: "upper", "büyük": "upper", baslik: "title", "başlık": "title", yaziya: "number_words",
   "yazıya": "number_words", tutar: "amount_words", telefon: "phone", plaka: "plate",
@@ -77,7 +91,7 @@ export function getOp(spec: string): OpFn {
 
 function columnName(column: string, spec: string): string {
   const [name, arg] = splitSpec(spec);
-  if (arg && (name === "suffix" || name === "amount_words")) return `${column}_${name}_${arg.replace(/[+,]/g, "_")}`;
+  if (arg && (name === "suffix" || name === "amount_words" || name === "mask")) return `${column}_${name}_${arg.replace(/[+,]/g, "_")}`;
   return `${column}_${name}`;
 }
 

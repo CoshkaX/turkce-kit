@@ -5,8 +5,22 @@ vektörlerinden geçer.
 """
 
 from ._case import equals_ignore_case, lower, title, upper
-from ._morph import SUFFIXES, Analysis, add_suffix, analyze, lemma, lemmatize_text, segment, segment_text, tokenize
+from ._morph import (
+    SUFFIXES,
+    Analysis,
+    add_suffix,
+    analyze,
+    deasciify,
+    deasciify_word,
+    lemma,
+    lemmatize_text,
+    segment,
+    segment_text,
+    tokenize,
+)
 from ._numbers import CURRENCIES, amount_to_words, number_to_words
+from ._pii import PII_TYPES, PiiMatch, find_pii, mask_pii
+from ._syllable import hyphenate, syllables
 from ._sort import compare, sort, sort_key
 from ._text import slugify, to_ascii
 from ._validators import (
@@ -20,7 +34,7 @@ from ._validators import (
     normalize_plate,
 )
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = [
     "lower",
@@ -52,4 +66,12 @@ __all__ = [
     "tokenize",
     "add_suffix",
     "SUFFIXES",
+    "deasciify",
+    "deasciify_word",
+    "find_pii",
+    "mask_pii",
+    "PiiMatch",
+    "PII_TYPES",
+    "syllables",
+    "hyphenate",
 ]

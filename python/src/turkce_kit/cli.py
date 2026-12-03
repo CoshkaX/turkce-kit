@@ -22,6 +22,7 @@ EPILOG = """Her --op, kendinden önce yazılan -c sütun(lar)ına uygulanır:
   turkce-kit process veri.jsonl.gz -o cikti.jsonl.gz -c metin --op segment --workers 8
   turkce-kit process musteriler.csv -o cikti.csv -c ad --op suffix:dative -c tc --op tckn
   turkce-kit lemma "Kitaplarımızı okuyamadık"
+  turkce-kit process yorumlar.csv -o temiz.csv -c yorum --op deascii --op mask
 """
 
 
@@ -116,8 +117,13 @@ def build_parser() -> argparse.ArgumentParser:
     pr.set_defaults(fn=_cmd_process)
 
     sub.add_parser("ops", aliases=["islemler", "işlemler"], help="kullanılabilir işlemleri listeler").set_defaults(fn=_cmd_ops)
+    from . import _pii, _syllable
+
     for name, fn, desc in (("lemma", _morph.lemmatize_text, "metni köklerine indirir"),
-                           ("segment", _morph.segment_text, "metni kök ve eklerine ayırır")):
+                           ("segment", _morph.segment_text, "metni kök ve eklerine ayırır"),
+                           ("deascii", _morph.deasciify, "Türkçe karakterleri düzeltir: cok guzel -> çok güzel"),
+                           ("mask", _pii.mask_pii, "kişisel verileri maskeler (TCKN, IBAN, telefon...)"),
+                           ("syllables", _syllable.hyphenate, "metni hecelerine ayırır")):
         sp = sub.add_parser(name, help=desc)
         sp.add_argument("text", nargs="*", help="metin (verilmezse stdin)")
         sp.set_defaults(fn=_cmd_text(fn))

@@ -10,7 +10,7 @@
  * yazılmıştır; birinde yapılan değişiklik diğerine de uygulanmalıdır.
  */
 import { lower, upper } from "./case.js";
-import { LEXICON_TSV } from "./lexicon-data.js";
+import { FORMS_TXT, LEXICON_TSV } from "./lexicon-data.js";
 import { numberToWords } from "./numbers.js";
 
 const VOWELS = "aeıioöuüâîû";
@@ -20,9 +20,22 @@ const ROUNDED = new Set(Array.from("oöuü"));
 const VOICELESS = new Set(Array.from("fstkçşhp"));
 const SOFTEN: Record<string, string> = { p: "b", "ç": "c", t: "d", k: "ğ", g: "ğ" };
 
+const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 const isVowel = (ch: string): boolean => ch !== "" && VOWELS.includes(ch);
 const fold = (text: string): string => Array.from(text, (c) => FOLD[c] ?? c).join("");
 const hasVowel = (text: string): boolean => Array.from(text).some((c) => VOWELS.includes(c));
+
+const ASCII_FROM = "çğıöşüâîûÇĞİÖŞÜÂÎÛ";
+const ASCII_TO = "cgiosuaiuCGIOSUAIU";
+/** Türkçe harfleri ASCII karşılıklarına indirir (uzunluk değişmez). */
+const toAsciiFold = (text: string): string => {
+  let out = "";
+  for (const c of text) {
+    const k = ASCII_FROM.indexOf(c);
+    out += k >= 0 ? ASCII_TO[k] : c;
+  }
+  return out;
+};
 
 function lastVowel(text: string): string {
   for (let i = text.length - 1; i >= 0; i--) {
@@ -83,8 +96,8 @@ function build(): void {
   let order = 0;
   for (const line of LEXICON_TSV.split("\n")) {
     if (!line || line[0] === "#") continue;
-    const cols = line.split("\t");
-    const e: Entry = { lemma: cols[0]!, stem: cols[1]!, pos: cols[2]!, flags: cols[3]!, rank: Number(cols[4]), order };
+    const cols = [...line.split("\t"), "", "", "", ""];
+    const e: Entry = { lemma: cols[0]!, stem: cols[1] || lower(cols[0]!), pos: cols[2]!, flags: cols[3]!, rank: Number(cols[4] || 0), order };
     order++;
     push(byLemma, lower(e.lemma), e);
     const { stem, flags, pos } = e;
@@ -195,7 +208,7 @@ const COST: Record<string, number> = {
   ip: 1.1, arak: 1.1, inca: 1.1, ali: 1.2, madan: 1.1, dikce: 1.1, maksizin: 1.3,
   asiya: 1.5, a: 1.8,
   pass: 1.3, caus: 1.5, recip: 2.0,
-  ness: 2.5, dim: 2.5, become: 2.5, make: 2.5,
+  ness: 2.5, with: 2.5, without: 2.5, agt: 2.5, agtv: 2.5, dim: 2.5, become: 2.5, make: 2.5,
 };
 const NOMINAL_COPULA_COST = 1.5; // isimden sonra ek-fiil (evdeydi, öğretmenim) daha seyrek
 
@@ -211,9 +224,10 @@ const POSS: [string, string][] = [["p1sg", "(I)m"], ["p2sg", "(I)n"], ["p1pl", "
 const POSS3: [string, string][] = [["p3sg", "(s)I"], ["p3pl", "lArI"]];
 const PERS_A: [string, string][] = [["a1sg", "(y)Im"], ["a2sg", "sIn"], ["a1pl", "(y)Iz"], ["a2pl", "sInIz"]];
 const PERS_B: [string, string][] = [["a1sg", "m"], ["a2sg", "n"], ["a1pl", "k"], ["a2pl", "nIz"], ["a3pl", "lAr"]];
-// Yalnızca anlamı kökten pek ayrılmayan türetmeler soyulur. -lI, -sIz, -CI, -IcI ile türeyen
-// kelimeler (önemli, evsiz, kitapçı, okuyucu) sözlük kuralı gereği kendi başına kelimedir.
-const NOM_DERIV: [string, string][] = [["ness", "lIK"], ["dim", "CIK"]];
+// -lI, -sIz, -CI, -IcI ile türeyen kelimeler (önemli, evsiz, kitapçı, okuyucu) tanınır ama sözlük
+// kuralı gereği kendi başına kelimedir: lemma() bu türetmeleri soymaz ("önemlidir" -> "önemli").
+const NOM_DERIV: [string, string][] = [["ness", "lIK"], ["dim", "CIK"], ["with", "lI"], ["without", "sIz"], ["agt", "CI"]];
+const KEPT_DERIV = new Set(["with", "without", "agt", "agtv"]);
 const NOM_TO_VERB: [string, string][] = [["become", "lAş"], ["make", "lA"]];
 const CONVERBS: [string, string][] = [["ip", "(y)Ip"], ["arak", "(y)ArAK"], ["inca", "(y)IncA"], ["ali", "(y)AlI"], ["madan", "mAdAn"],
   ["dikce", "DIKçA"], ["maksizin", "mAksIzIn"], ["asiya", "(y)AsIyA"], ["a", "(y)A"]];
@@ -247,6 +261,7 @@ S.POSS = [...ms(CASES_Y.slice(2, 5), "CASE"), ...ms([...CASES_Y.slice(0, 2), ...
 S.POSS3 = [...ms(CASES_N.slice(2, 5), "CASE"), ...ms([...CASES_N.slice(0, 2), ...CASES_N.slice(5)], "CASE_END"), ...nominalCopula()];
 S.COMPOUND = [m("pl", "lAr", "PL"), ...ms(POSS, "POSS"), ...ms(POSS3, "POSS3")];
 S.ADV = [m("ki", "ki", "KI"), ...nominalCopula()];
+S.PRED = [...ms(PERS_A, "PERS_DIR"), m("a3pl", "lAr", "A3PL"), ...nominalCopula()];
 S.TAM = verbalTail();
 S.TAM_KEN = [...verbalTail(), m("while", "(y)ken", "END")];
 S.PAST = [...ms(PERS_B, "END"), m("cond", "(y)sA", "PERS_B"), m("past", "(y)DI", "PERS_B")];
@@ -269,7 +284,8 @@ const FINITE: M[] = [
 ];
 S.VERB = [...FINITE, m("aor", "AOR", "TAM_KEN"), m("neg", "mA", "NEG"), m("abil", "(y)Abil", "VERB2"),
   m("negabil", "(y)AmA", "NEG"), m("negprog", "mIyor", "TAM"), m("negabilprog", "(y)AmIyor", "TAM"),
-  m("pass", "PASS", "VERB", true), m("caus", "CAUS", "VERB", true), m("recip", "Iş", "VERB", true)];
+  m("pass", "PASS", "VERB", true), m("caus", "CAUS", "VERB", true), m("recip", "Iş", "VERB", true),
+  m("agtv", "(y)IcI", "NOM", true)];
 S.VERB2 = [...FINITE, m("aor", "Ir", "TAM_KEN"), m("neg", "mA", "NEG"), m("negprog", "mIyor", "TAM")];
 S.NEG = [...FINITE.filter((x) => x.name !== "prog" && x.name !== "ken"),
   m("aorneg", "z", "AORNEG"), m("a1sg", "m", "END"), m("a1pl", "yIz", "END")];
@@ -279,6 +295,10 @@ S.AORNEG = [...ms([PERS_A[1]!, PERS_A[3]!], "PERS_DIR"), m("a3pl", "lAr", "A3PL"
 // Bu durumlarda kelime bitemez: -DIK ortacı iyelik ister (geldiği), birleşik isim iyelik ister.
 const NON_FINAL = new Set(["COMPOUND", "DIK", "DIK_PL"]);
 const START: Record<string, string> = { N: "NOM", A: "NOM", P: "NOM", M: "NOM", V: "VERB", D: "ADV", X: "END" };
+// Çekimsiz sınıfta olup kişi ve ek-fiil alabilen kelimeler: değilim, değildi, değilse
+const START_LEMMA: Record<string, string> = { "değil": "PRED" };
+const startState = (e: Entry, kind: string): string =>
+  kind === "compound" ? "COMPOUND" : own(START_LEMMA, e.lemma) ? START_LEMMA[e.lemma]! : START[e.pos]!;
 // Sözlükte ayrı kelime olarak geçen çekimli biçimleri (içinde, olur, gelen...) çözmek için.
 const LEXICALIZED_VERBAL = new Set(["past", "prog", "aor", "fut", "evid", "part", "inf", "vn", "dik", "aorneg", "necess"]);
 const LEXICALIZED_PENALTY = 2.0;
@@ -286,6 +306,7 @@ const CASES = new Set(["acc", "dat", "loc", "abl", "gen", "ins", "equ"]);
 const RARE_ROOT_COST = 0.8;
 const NARROW_COST = 0.5;
 const FOLDED_COST = 0.3;
+const PROPER_COST = 0.5; // cümle başındaki "Olur" önce ol+ur olarak düşünülür, özel ad olarak değil
 const BARE_VERB_COST = 2.0; // sık olmayan fiilin çekimsiz hali (emir) neredeyse hiç görülmez
 const BARE_COMMON_VERB_COST = 1.2;
 
@@ -334,9 +355,13 @@ function realizeCached(tpl: string, ctx: string, inverse: boolean): string {
   return r;
 }
 
+/**
+ * Kelimenin i'den sonrasını `state` durumundan başlayarak ek dizisi olarak çözümler. `asc` ise `word`
+ * Türkçe karaktersiz (ASCII) yazılmıştır; ekler Türkçe üretilip ASCII karşılıkları karşılaştırılır.
+ */
 function walk(word: string, i: number, state: string, prev: string, inverse: boolean, bare: Entry | null,
   firstKind: string | null, depth: number, out: Found[], names: string[], segs: string[], cost: number,
-  derivs: number, limit: number): void {
+  derivs: number, limit: number, asc = false): void {
   if (out.length >= limit || depth > 12) return;
   const n = word.length;
   if (i === n) {
@@ -352,7 +377,9 @@ function walk(word: string, i: number, state: string, prev: string, inverse: boo
     const kFinal = tpl.endsWith("K");
     const options = kFinal ? [surf, surf.slice(0, -1) + "ğ"] : [surf];
     for (const s of options) {
-      if (!word.startsWith(s, i)) continue;
+      if (asc) {
+        if (toAsciiFold(s) !== word.slice(i, i + s.length)) continue;
+      } else if (!word.startsWith(s, i)) continue;
       const j = i + s.length;
       const nextIsVowel = j < n && isVowel(word[j]!);
       if (kFinal && (s.slice(-1) === "ğ") !== nextIsVowel) continue;
@@ -366,7 +393,7 @@ function walk(word: string, i: number, state: string, prev: string, inverse: boo
       names.push(mm.name);
       segs.push(s);
       walk(word, j, mm.next, prev + s, inverse && !hasVowel(s), null, null, depth + 1, out, names, segs,
-        cost + mm.cost, derivs + (mm.deriv ? 1 : 0), limit);
+        cost + mm.cost, derivs + (mm.deriv ? 1 : 0), limit, asc);
       names.pop();
       segs.pop();
     }
@@ -416,12 +443,12 @@ function analyzeLower(word: string, capitalized = false): Analysis[] {
     for (const v of variants) {
       const e = v.entry;
       if (e.flags.includes("p") && !capitalized) continue;
-      const start = v.kind === "compound" ? "COMPOUND" : START[e.pos]!;
+      const start = startState(e, v.kind);
       const found: Found[] = [];
       walk(word, k, start, stemText, e.flags.includes("h"), e.pos === "V" ? e : null,
         v.kind === "base" || v.kind === "compound" ? null : v.kind, 0, found, [], [], 0.0, 0, 48);
       const rootCost = (e.rank ? 0.0 : RARE_ROOT_COST) + (v.kind === "narrow" ? NARROW_COST : 0.0)
-        + (v.folded ? FOLDED_COST : 0.0);
+        + (v.folded ? FOLDED_COST : 0.0) + (e.flags.includes("p") ? PROPER_COST : 0.0);
       for (const [names, segs, cost] of found) {
         let bareCost = 0.0;
         if (e.pos === "V" && names.length === 0) bareCost = e.rank ? BARE_COMMON_VERB_COST : BARE_VERB_COST;
@@ -570,12 +597,22 @@ function computeLemma(word: string): string {
   if (k > 0) return properRoot(word.slice(0, k));
   const low = lower(word);
   const found = analyzeLower(low, isCapitalized(word));
-  if (found.length) return found[0]!.lemma;
+  if (found.length) return derivedLemma(found[0]!);
   if (!isWord(word)) return low;
   if (Array.from(word).length >= 2 && word === upper(word)) return word; // bilinmeyen kısaltma (TL, NASA)
   const g = guess(low);
   if (g === null) return isCapitalized(word) ? word : low; // bilinmeyen özel ad (Ahmet) korunur
   return isCapitalized(word) ? word.slice(0, g.lemma.length) : g.lemma;
+}
+
+/** -lI, -sIz, -CI, -IcI türetmelerini koruyarak kök: önem+li+dir -> "önemli". */
+function derivedLemma(a: Analysis): string {
+  let last = -1;
+  a.morphemes.forEach((name, i) => {
+    if (KEPT_DERIV.has(name)) last = i;
+  });
+  if (last < 0) return a.lemma;
+  return a.segments.slice(0, last + 2).join("");
 }
 
 /** Kelimeyi kök ve eklerine ayırır. `"evlerimizdekiler" -> ["ev", "ler", "imiz", "de", "ki", "ler"]` */
@@ -641,7 +678,6 @@ const LETTER_NAMES: Record<string, string> = {
   x: "iks", y: "ye", z: "ze",
 };
 const NUMBER = /^%?[0-9]+([.,][0-9]+)*$/;
-const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 
 function pronounceable(s: string): boolean {
   if (!hasVowel(s)) return false;
@@ -814,4 +850,270 @@ export function segmentText(text: string, separator = "+"): string {
   return tokenize(text)
     .map(([kind, tok]) => (kind === "word" ? segment(tok).join(separator) : tok))
     .join(" ");
+}
+
+// ---------------------------------------------------------------------------
+// Türkçe karakter düzeltme: "cok guzel" -> "çok güzel"
+// ---------------------------------------------------------------------------
+
+let ASCII_INDEX: Map<string, [string, Variant][]> | null = null;
+const AMBIGUOUS = new Set(Array.from("cgiosuCGIOSU"));
+
+function asciiIndex(): Map<string, [string, Variant][]> {
+  if (!ASCII_INDEX) {
+    const idx = new Map<string, [string, Variant][]>();
+    for (const [text, variants] of lexicon()) {
+      const key = toAsciiFold(text);
+      let lst = idx.get(key);
+      if (!lst) {
+        lst = [];
+        idx.set(key, lst);
+      }
+      for (const v of variants) lst.push([text, v]);
+    }
+    ASCII_INDEX = idx;
+  }
+  return ASCII_INDEX;
+}
+
+let FORMS: Map<string, number> | null = null;
+const FORM_BONUS = 2.0; // en sık biçimler listesinde olan yazım (başında > basında) için
+
+function forms(): Map<string, number> {
+  if (!FORMS) {
+    const words = FORMS_TXT.split("\n").filter((w) => w && w[0] !== "#");
+    FORMS = new Map(words.map((w, i) => [w, i]));
+  }
+  return FORMS;
+}
+
+function formBonus(surface: string): number {
+  const f = forms();
+  const rank = f.get(surface);
+  if (rank === undefined) return 0.0;
+  return FORM_BONUS * (1.0 - (0.5 * rank) / f.size);
+}
+
+function lemmaRank(lem: string): number {
+  const ranks = (byLemma().get(lower(lem)) ?? []).map((e) => e.rank).filter((r) => r);
+  return ranks.length ? Math.min(...ranks) : 10 ** 6;
+}
+
+/** ASCII yazılmış kelimenin (küçük harf) Türkçe ek kurallarına uyan tüm yazımları. */
+function surfaceCandidates(word: string, capitalized: boolean): string[] {
+  const idx = asciiIndex();
+  const out = new Set<string>();
+  for (let k = word.length; k > 0; k--) {
+    const entries = idx.get(word.slice(0, k));
+    if (!entries) continue;
+    for (const [text, v] of entries) {
+      const e = v.entry;
+      if (e.flags.includes("p") && !capitalized) continue;
+      const found: Found[] = [];
+      walk(word, k, startState(e, v.kind), text, e.flags.includes("h"), e.pos === "V" ? e : null,
+        v.kind === "base" || v.kind === "compound" ? null : v.kind, 0, found, [], [], 0.0, 0, 24, true);
+      for (const [, segs] of found) out.add(text + segs.join(""));
+    }
+  }
+  return [...out];
+}
+
+/** Türkçe yazımı (küçük harf) özgün kelimenin büyük/küçük harf düzenine getirir. */
+function restoreCase(original: string, turkish: string): string {
+  const o = Array.from(original);
+  const t = Array.from(turkish);
+  const n = Math.min(o.length, t.length);
+  let out = "";
+  for (let i = 0; i < n; i++) out += o[i] !== lower(o[i]!) ? upper(t[i]!) : t[i];
+  return out;
+}
+
+/** Karaktersiz metinde büyük I, İ de olabilir; bu yüzden I -> i (sonra ASCII karşılaştırılır). */
+const asciiLower = (word: string): string => lower(word.replace(/I/g, "i"));
+
+function bestSurface(original: string, capitalized: boolean): string | null {
+  const low = asciiLower(original);
+  const asc = toAsciiFold(low);
+  const lowC = Array.from(low);
+  const ascC = Array.from(asc);
+  let best: [number, number, string] | null = null;
+  for (const surf of surfaceCandidates(asc, capitalized)) {
+    const sC = Array.from(surf);
+    if (sC.length !== lowC.length) continue;
+    // Girdide zaten Türkçe olan harfler korunmalı ("cok güzel" -> "güzel" değişmez)
+    if (lowC.some((o, i) => o !== ascC[i] && o !== sC[i])) continue;
+    const found = analyzeLower(surf, capitalized);
+    if (!found.length) continue;
+    // Girdide olmayan şapka eklenmez (milli -> milli, millî değil)
+    const out = sC.map((t, i) => ("âîû".includes(lowC[i]!) ? t : FOLD[t] ?? t)).join("");
+    const score = found[0]!.cost - formBonus(out);
+    const key: [number, number, string] = [Math.floor(score * 1e6 + 0.5), lemmaRank(found[0]!.lemma), out];
+    if (best === null || key[0] < best[0] || (key[0] === best[0] && (key[1] < best[1] || (key[1] === best[1] && key[2] < best[2])))) {
+      best = key;
+    }
+  }
+  return best ? best[2] : null;
+}
+
+const DEASCII_CACHE = new Map<string, string>();
+const isAlphaWord = (w: string): boolean => /^\p{L}*$/u.test(w);
+
+/**
+ * Türkçe karakterleri eksik yazılmış tek bir kelimeyi düzeltir. `"gecirdik" -> "geçirdik"`
+ * Büyük/küçük harf korunur (`"ISIK" -> "IŞIK"`, `"Istanbul" -> "İstanbul"`). Sözlükte karşılığı
+ * bulunamayan kelimeler olduğu gibi döner.
+ */
+export function deasciifyWord(word: string): string {
+  if (!word || !Array.from(word).some((c) => AMBIGUOUS.has(c))) return word;
+  const hit = DEASCII_CACHE.get(word);
+  if (hit !== undefined) return hit;
+  return cacheSet(DEASCII_CACHE, word, computeDeasciify(word));
+}
+
+function computeDeasciify(word: string): string {
+  const k = properSplit(word);
+  if (k > 0) {
+    const root = word.slice(0, k);
+    const rest = word.slice(k + 1);
+    const fixedRoot = deasciifyWord(root);
+    if (!rest || !isAlphaWord(rest)) return fixedRoot + word.slice(k);
+    const found: Found[] = [];
+    const lowRest = asciiLower(rest);
+    const lowC = Array.from(lowRest);
+    const ascC = Array.from(toAsciiFold(lowRest));
+    walk(toAsciiFold(lowRest), 0, "NOM", lower(fixedRoot), false, null, null, 0, found, [], [], 0.0, 0, 8, true);
+    let best: [number, string] | null = null;
+    for (const [, segs, cost] of found) {
+      const surf = segs.join("");
+      const sC = Array.from(surf);
+      if (lowC.some((o, i) => o !== ascC[i] && o !== sC[i])) continue;
+      if (best === null || cost < best[0]) best = [cost, surf];
+    }
+    return fixedRoot + word[k] + (best ? restoreCase(rest, best[1]) : rest);
+  }
+  if (!isAlphaWord(word)) return word;
+  const surf = bestSurface(word, isCapitalized(word));
+  return surf ? restoreCase(word, surf) : word;
+}
+
+/** tokenize() ile aynı kurallarla kelime parçalarının [başlangıç, bitiş) konumları (karakter dizisi üzerinde). */
+export function wordSpanList(ch: string[]): [number, number][] {
+  const spans: [number, number][] = [];
+  const n = ch.length;
+  let i = 0;
+  while (i < n) {
+    const c = ch[i]!;
+    if (isLetter(c)) {
+      const start = i;
+      while (i < n && isLetter(ch[i])) i++;
+      if (i + 1 < n && (ch[i] === "'" || ch[i] === "’") && isLetter(ch[i + 1])) {
+        i++;
+        while (i < n && isLetter(ch[i])) i++;
+      }
+      spans.push([start, i]);
+    } else if (isDigit(c)) {
+      while (i < n && isDigit(ch[i])) i++;
+      while (i + 1 < n && (ch[i] === "." || ch[i] === ",") && isDigit(ch[i + 1])) {
+        i++;
+        while (i < n && isDigit(ch[i])) i++;
+      }
+      if (i + 1 < n && (ch[i] === "'" || ch[i] === "’") && isLetter(ch[i + 1])) {
+        i++;
+        while (i < n && isLetter(ch[i])) i++;
+      }
+    } else i++;
+  }
+  return spans;
+}
+
+const QUESTION = /^m[iu](s[iu]n|y[iu]m|y[iu]z|s[iu]n[iu]z|yd[iu]|yd[iu]m|yd[iu]n|yd[iu]k|yd[iu]n[iu]z|yd[iu]lar|ym[iu]s|d[iu]r)?$/;
+
+/** Ayrı yazılan soru eki (mi, misin, miydi...) önceki kelimeye uyar: geldin mi, yaptın mı. */
+function questionParticle(word: string, prev: string): string | null {
+  if (!prev || !/^[A-Za-z]+$/.test(word)) return null;
+  const low = word.toLowerCase();
+  if (!QUESTION.test(low)) return null;
+  let template = Array.from(low, (c) => ("iu".includes(c) ? "I" : "ae".includes(c) ? "A" : c)).join("");
+  if (template.endsWith("ymIs")) template = template.slice(0, -1) + "ş";
+  return restoreCase(word, realize(template, lower(prev)));
+}
+
+const ASCII_SPACE = new Set([" ", "\t", "\n", "\r", "\f", "\v"]);
+const SENTENCE_END = new Set([".", "!", "?", "\n"]);
+const KNOWN_CACHE = new Map<string, boolean>();
+
+/** Kelime Türkçe olarak (karaktersiz yazımıyla) tanınıyor mu? */
+function knownAscii(word: string): boolean {
+  const hit = KNOWN_CACHE.get(word);
+  if (hit !== undefined) return hit;
+  let w = word;
+  const k = properSplit(w);
+  if (k > 0) w = w.slice(0, k);
+  const res = isAlphaWord(w) && bestSurface(w, isCapitalized(w)) !== null;
+  return cacheSet(KNOWN_CACHE, word, res);
+}
+
+/**
+ * Türkçe karakterleri eksik yazılmış metni düzeltir; boşluk ve noktalama korunur.
+ * `"Cok guzel bir gun gecirdik, Istanbul'da hava sicakti." -> "Çok güzel bir gün geçirdik, İstanbul'da hava sıcaktı."`
+ *
+ * - Her kelime tek başına değerlendirilir; birden çok doğru yazım varsa (aci: acı / açı) en sık kullanılanı
+ *   seçilir. Ayrı yazılan soru eki önceki kelimeye uydurulur (geldin mi, yaptın mı).
+ * - Zaten Türkçe karakterle yazılmış harfler değişmez; tanınmayan kelimelere dokunulmaz.
+ * - E-posta ve web adresleri, tek harflik kelimeler ve kelimelerinin çoğu Türkçe olarak tanınmayan
+ *   cümleler (ör. İngilizce) olduğu gibi bırakılır.
+ */
+export function deasciify(text: string): string {
+  const ch = Array.from(text);
+  const slice = (a: number, b: number) => ch.slice(a, b).join("");
+  // E-posta / web adresi içeren parçalar (ASCII boşluklarla ayrılmış)
+  const skip: [number, number][] = [];
+  for (let i = 0; i < ch.length;) {
+    if (ASCII_SPACE.has(ch[i]!)) {
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j < ch.length && !ASCII_SPACE.has(ch[j]!)) j++;
+    const chunk = slice(i, j);
+    if (chunk.includes("@") || chunk.includes("://") || chunk.includes("www.")) skip.push([i, j]);
+    i = j;
+  }
+  const spans = wordSpanList(ch).filter(([a]) => !skip.some(([s0, s1]) => s0 <= a && a < s1));
+  // Cümle cümle: kelimelerin yarısından azı Türkçe tanınıyorsa (en az 3 kelimelik cümlede) dokunma.
+  const keep = spans.map(() => true);
+  let group: number[] = [];
+  let last = 0;
+  const withSentinel: [number, number][] = [...spans, [ch.length, ch.length]];
+  withSentinel.forEach(([a, b], idx) => {
+    if (idx === spans.length || ch.slice(last, a).some((c) => SENTENCE_END.has(c))) {
+      const words = group.filter((i) => spans[i]![1] - spans[i]![0] > 1);
+      if (words.length >= 3) {
+        const known = words.filter((i) => knownAscii(slice(spans[i]![0], spans[i]![1]))).length;
+        if (known * 2 < words.length) for (const i of group) keep[i] = false;
+      }
+      group = [];
+    }
+    if (idx < spans.length) {
+      group.push(idx);
+      last = b;
+    }
+  });
+  const parts: string[] = [];
+  last = 0;
+  let prev = "";
+  spans.forEach(([start, end], idx) => {
+    const gap = slice(last, start);
+    const word = slice(start, end);
+    let fixed = word;
+    if (keep[idx] && end - start > 1) {
+      const q = prev && last && !gap.trim() ? questionParticle(word, prev) : null;
+      fixed = q !== null ? q : deasciifyWord(word);
+    }
+    parts.push(gap, fixed);
+    prev = fixed;
+    last = end;
+  });
+  parts.push(slice(last, ch.length));
+  return parts.join("");
 }

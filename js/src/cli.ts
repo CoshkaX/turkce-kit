@@ -5,9 +5,11 @@
  *   npx turkce-kit process girdi.csv -o cikti.csv -c yorum --op lemma --op segment
  */
 import { ALIASES, OPS, formatCount, processFile } from "./dataset.js";
-import { SUFFIXES, addSuffix, lemmatizeText, segmentText } from "./morph.js";
+import { SUFFIXES, addSuffix, deasciify, lemmatizeText, segmentText } from "./morph.js";
+import { maskPii } from "./pii.js";
+import { hyphenate } from "./syllable.js";
 
-const VERSION = "0.2.0";
+const VERSION = "0.3.0";
 
 const HELP = `kullanım: turkce-kit KOMUT ...
 
@@ -18,6 +20,9 @@ komutlar:
   ops (islemler)   kullanılabilir işlemleri listeler
   lemma METİN      metni köklerine indirir
   segment METİN    metni kök ve eklerine ayırır
+  deascii METİN    Türkçe karakterleri düzeltir: cok guzel -> çok güzel
+  mask METİN       kişisel verileri maskeler (TCKN, IBAN, telefon...)
+  syllables METİN  metni hecelerine ayırır
   suffix KELİME EK...  kelimeye ek ekler: turkce-kit suffix Ankara dative
 
 process seçenekleri:
@@ -41,6 +46,7 @@ Her --op, kendinden önce yazılan -c sütun(lar)ına uygulanır:
   turkce-kit process yorumlar.csv -o cikti.csv -c yorum --op lemma
   turkce-kit process veri.jsonl.gz -o cikti.jsonl.gz -c metin --op segment
   turkce-kit process musteriler.csv -o cikti.csv -c ad --op suffix:dative -c tc --op tckn
+  turkce-kit process yorumlar.csv -o temiz.csv -c yorum --op deascii --op mask
 `;
 
 function fail(msg: string): never {
@@ -145,6 +151,12 @@ async function main(argv: string[]): Promise<void> {
       return textCommand(args, (t) => lemmatizeText(t));
     case "segment":
       return textCommand(args, (t) => segmentText(t));
+    case "deascii":
+      return textCommand(args, (t) => deasciify(t));
+    case "mask":
+      return textCommand(args, (t) => maskPii(t));
+    case "syllables":
+      return textCommand(args, (t) => hyphenate(t));
     case "suffix":
       if (args.length < 2) fail("kullanım: turkce-kit suffix KELİME EK...");
       process.stdout.write(addSuffix(args[0]!, ...args.slice(1)) + "\n");

@@ -7,12 +7,14 @@ Kaynak: https://github.com/ahmetaa/zemberek-nlp  (Apache License 2.0)
 Kullanım:
     python tools/build_lexicon.py <zemberek/tr klasörü>
 
-    morphology/src/main/resources/tr/proper.dict                   (özel adlar: ülke, şehir, dil...)
+    morphology/src/main/resources/tr/proper.dict, person-names.dict, proper-from-corpus.dict
+                                                                   (özel adlar; yalnızca büyük harfle yazılınca)
     morphology/src/main/resources/tr/first-10K                     (en sık 10.000 kelime)
 
-Çıktı satır biçimi (sekmeyle ayrılmış):
+Çıktı satır biçimi (sekmeyle ayrılmış; sondaki boş sütunlar yazılmaz):
     lemma  gövde  tür  bayraklar  sıklık
-sıklık: kelimenin en sık 10.000 kelime listesindeki sırası (yoksa 0)
+gövde: lemmanın küçük harfli halinden farklıysa yazılır (ör. fiilde "oku", birleşik isimde "acemboru")
+sıklık: kelimenin en sık 10.000 kelime listesindeki sırası (yoksa boş)
 tür: N isim, A sıfat, D zarf, V fiil, P zamir, M sayı, X çekimsiz (bağlaç, edat, ünlem...)
 bayraklar:
     v  ünsüz yumuşaması (kitap -> kitabı)      d  ünlü düşmesi (ağız -> ağzı)
@@ -135,7 +137,8 @@ def main(src):
     src = Path(src)
     rows = {}
     for name, proper in (("master-dictionary.dict", False), ("non-tdk.dict", False),
-                         ("proper.dict", True)):
+                         ("proper.dict", True), ("person-names.dict", True),
+                         ("proper-from-corpus.dict", True)):
         for line in (src / name).read_text("utf-8").splitlines():
             parsed = parse_line(line)
             if not parsed:
@@ -188,10 +191,33 @@ def main(src):
         return str(min(found)) if found else "0"
 
     # Sözlükteki sıra korunur: aynı kelimenin ilk kaydı asıl anlamdır (ör. kalp -> kalbe).
-    lines = ["\t".join(r + (rank(r[0], r[1], r[2]),)) for r in final]
+    # Yer kazanmak için: gövde lemmanın küçük harfli haliyle aynıysa ve sıklık 0 ise boş yazılır.
+    common_lemmas = {turkish_lower(r[0]) for r in final if "p" not in r[3]}
+
+    def row(r):
+        lemma, stem, pos, flags = r
+        # Özel ad, aynı yazılan bir cins kelimenin (olur, başak) sıklığını almaz.
+        rk = "0" if "p" in flags and turkish_lower(lemma) in common_lemmas else rank(lemma, stem, pos)
+        return "\t".join((lemma, "" if stem == turkish_lower(lemma) else stem, pos, flags,
+                          "" if rk == "0" else rk)).rstrip("\t")
+
+    lines = [row(r) for r in final]
     header = "# turkce-kit sözlüğü. Kaynak: Zemberek-NLP (Apache 2.0). tools/build_lexicon.py ile üretilir.\n"
     out.write_text(header + "\n".join(lines) + "\n", "utf-8")
     print(f"{len(lines)} kayıt -> {out}")
+
+    # En sık 10.000 kelime biçimi (sırayla). Türkçe karakter düzeltmede iki geçerli yazımdan
+    # (başında / basında) hangisinin daha sık olduğunu bilmek için.
+    forms, seen_forms = [], set()
+    for w in (src / "first-10K").read_text("utf-8").split("\n"):
+        w = turkish_lower(w.strip())
+        if w and w.isalpha() and w not in seen_forms:
+            seen_forms.add(w)
+            forms.append(w)
+    fout = out.parent / "forms.txt"
+    fout.write_text("# En sık kelime biçimleri, sıklık sırasıyla. Kaynak: Zemberek-NLP first-10K (Apache 2.0).\n"
+                    + "\n".join(forms) + "\n", "utf-8")
+    print(f"{len(forms)} biçim -> {fout}")
 
 
 if __name__ == "__main__":

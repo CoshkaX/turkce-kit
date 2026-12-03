@@ -1,8 +1,11 @@
 # turkce-kit
 
-Türkçe metin araçları: **kök bulma, eklere ayırma, ek ekleme**, Türkçeye uygun harf dönüşümü ve sıralama, sayıyı/tutarı yazıya çevirme, TCKN/VKN/IBAN/plaka/telefon doğrulama. **Python ve TypeScript için aynı API**, milyonlarca satırlık CSV/JSONL dosyaları için komut satırı aracı.
+Türkçe metin araçları: **Türkçe karakter düzeltme, kişisel veri maskeleme (KVKK), kök bulma, eklere ayırma, ek ekleme, heceleme**, Türkçeye uygun harf dönüşümü ve sıralama, sayıyı/tutarı yazıya çevirme, TCKN/VKN/IBAN/plaka/telefon doğrulama. **Python ve TypeScript için aynı API**, milyonlarca satırlık CSV/JSONL dosyaları için komut satırı aracı.
 
 ```text
+deasciify("Cok guzel bir gun gecirdik")   → "Çok güzel bir gün geçirdik"
+mask_pii("TC'm 10000000146, tel 0532 123 45 67") → "TC'm [TCKN], tel [TELEFON]"
+syllables("kitaplarımız")         → ["ki", "tap", "la", "rı", "mız"]
 lemma("kitaplarımızdan")          → "kitap"
 lemma("gidiyorlardı")             → "git"
 segment("evlerimizdekiler")       → ["ev", "ler", "imiz", "de", "ki", "ler"]
@@ -15,7 +18,7 @@ amount_to_words("1.234,56")       → "bin iki yüz otuz dört lira elli altı k
 ```
 
 - **Dataset'ler için:** `turkce-kit process veri.csv -o cikti.csv -c yorum --op lemma`. Dosya akış olarak işlenir, bellekte tutulmaz; CSV/TSV/JSONL/Parquet ve `.gz` desteklenir.
-- **Doğruluk:** Kök bulmada elle işaretlenmiş Türkçe veride **%91,7**. Zemberek aynı veride %84,8 ([ölçüm](#doğruluk)).
+- **Doğruluk:** Kök bulmada elle işaretlenmiş Türkçe veride **%91,9** (Zemberek %84,8). Türkçe karakter düzeltmede kelimelerin **%97,8**'i doğru ([ölçüm](#doğruluk)).
 - **İki dil, tek gerçek:** Python ve TypeScript sürümleri aynı test dosyalarından byte byte aynı çıktıyla geçer.
 - **Bağımlılık yok.** Sözlük pakete gömülüdür, internet gerekmez.
 
@@ -31,12 +34,19 @@ npm install turkce-kit              # Node 18+, tarayıcı; ESM + CommonJS + Typ
 Her `--op`, kendinden önce yazılan `-c` sütun(lar)ına uygulanır ve sonuç yeni bir sütuna yazılır:
 
 ```bash
-turkce-kit process yorumlar.csv -o cikti.csv -c yorum --op lemma --op segment -c sehir --op suffix:locative
+turkce-kit process yorumlar.csv -o temiz.csv -c yorum --op deascii --op syllables -c musteri_notu --op mask
 ```
 
-| yorum | sehir | yorum_lemma | yorum_segment | sehir_suffix_locative |
+| yorum | musteri_notu | yorum_deascii | yorum_syllables | musteri_notu_mask |
 |---|---|---|---|---|
-| Kitaplarımızı okuyamadık. | Ankara | kitap oku | Kitap+lar+ımız+ı oku+yama+dı+k . | Ankara'da |
+| Cok guzel bir urun. | TC'm 10000000146, beni 0532 123 45 67'den arayin. | Çok güzel bir ürün. | Cok gu-zel bir u-run. | TC'm [TCKN], beni [TELEFON]'den arayin. |
+
+Her işlem **özgün** sütuna uygulanır, sırayla değil. Karakterleri eksik bir sütunda önce düzeltip sonra kök bulmak için iki adımda çalıştırın:
+
+```bash
+turkce-kit process yorumlar.csv -o adim1.csv -c yorum --op deascii --in-place
+turkce-kit process adim1.csv -o adim2.csv -c yorum --op lemma        # "Çok güzel bir ürün" -> "çok güzel bir ürün"
+```
 
 ```bash
 turkce-kit ops                                   # tüm işlemleri listeler
@@ -48,9 +58,12 @@ turkce-kit lemma "Gidiyorlardı ama gelemediler"                            # �
 
 | İşlem (`--op`) | Ne yapar |
 |---|---|
+| `deascii` (`düzelt`) | Türkçe karakterleri düzeltir: "cok guzel" → "çok güzel" |
+| `mask` (`kvkk`) | Kişisel verileri maskeler: TCKN, IBAN, telefon, e-posta, kart, plaka (`mask:tckn+phone` ile seçilir, `mask:vkn` VKN'yi de arar) |
 | `lemma` (`kök`) | Her kelimeyi köküne indirir: "Kitaplarımızı okuduk" → "kitap oku" |
 | `segment` (`ekler`) | Kök ve eklerine ayırır: "evlerimizde" → "ev+ler+imiz+de" (`segment:\|` ile ayraç değişir) |
 | `suffix:EK` | Ek ekler: `suffix:dative` → "Ankara'ya", `suffix:plural+locative` → "evlerde" |
+| `syllables` (`hece`) | Heceler: "kitaplarımız" → "ki-tap-la-rı-mız" |
 | `lower`, `upper`, `title` | Türkçeye uygun harf dönüşümü |
 | `ascii`, `slug` | "Çağrı" → "Cagri", "Kâğıt Fiyatları" → "kagit-fiyatlari" |
 | `number_words`, `amount_words[:USD]` | "1234" → "bin iki yüz otuz dört", "123,45" → "yüz yirmi üç lira kırk beş kuruş" |
@@ -81,6 +94,37 @@ ds = ds.map(lambda b: {"kok": [tk.lemmatize_text(x) for x in b["metin"]]},  # Hu
 ```ts
 import { processFile } from "turkce-kit/dataset";
 await processFile("yorumlar.csv", "cikti.csv", { pairs: [["yorum", "lemma"]] });
+```
+
+## Türkçe karakter düzeltme
+
+```python
+tk.deasciify("Ogretmenimiz cocuklara agac dikmeyi ogretti.")  # "Öğretmenimiz çocuklara ağaç dikmeyi öğretti."
+tk.deasciify("Geldin mi? Yaptin mi?")        # "Geldin mi? Yaptın mı?"   (soru eki önceki kelimeye uyar)
+tk.deasciify("Ayse ile Erdogan geldi")       # "Ayşe ile Erdoğan geldi" (26.000+ özel ad)
+tk.deasciify("COK GUZEL")                    # "ÇOK GÜZEL"
+tk.deasciify("Meeting tomorrow, cok onemli") # "Meeting tomorrow, çok önemli" (İngilizce kelimelere, e-posta ve web adreslerine dokunmaz)
+```
+
+Her kelime için Türkçe kök sözlüğü ve ek kurallarına uyan yazımlar üretilir ("gecirdik" → geç+ir+di+k). Birden çok geçerli yazım varsa ("aci": acı / açı) en sık kullanılanı seçilir. Zaten Türkçe karakterle yazılmış harflere ve tanınmayan kelimelere dokunulmaz; bu yüzden karışık metinlerde güvenlidir: Zaten doğru yazılmış metinde kelimelerin yalnızca %0,44'ünü değiştirir. Kelimeye tek başına bakıldığı için "su/şu", "on/ön" gibi bağlama bağlı durumlarda hata yapabilir.
+
+## Kişisel veri maskeleme (KVKK)
+
+```python
+tk.mask_pii("Beni 0532 123 45 67'den ara, TC'm 10000000146.")
+# "Beni [TELEFON]'den ara, TC'm [TCKN]."
+tk.mask_pii(metin, types=["tckn", "phone"], mask="***")   # yalnızca seçilen türler, kendi maske metniniz
+tk.find_pii(metin)   # [PiiMatch(type='phone', start=5, end=19, value='0532 123 45 67'), ...]
+```
+
+Türler: `email`, `iban`, `card` (kredi kartı), `tckn`, `phone`, `plate`, `vkn` (isteğe bağlı). Sayısal veriler kendi doğrulama algoritmasından (TCKN algoritması, IBAN mod-97, kartta Luhn) geçmezse maskelenmez. Böylece sipariş numaraları ve tutarlar yerinde kalır: 15.396 gerçek cümlede tek bir yanlış alarm çıkmadı. VKN varsayılan olarak aranmaz, çünkü rastgele 10 haneli sayıların yaklaşık %10'u VKN algoritmasından tesadüfen geçer. İsim ve adres gibi serbest metin kişisel verileri **bulunmaz**.
+
+## Heceleme
+
+```python
+tk.syllables("kitaplarımız")   # ["ki", "tap", "la", "rı", "mız"]
+tk.syllables("kontrol")        # ["kon", "trol"]
+tk.hyphenate("Kitaplarımızı okuduk.")   # "Ki-tap-la-rı-mı-zı o-ku-duk."
 ```
 
 ## Kök bulma ve eklere ayırma
@@ -133,6 +177,9 @@ Büyük harfle başlayan kelimeler özel ad sayılır ve kesme işaretiyle ayrı
 | `lemma`, `lemmatize_text`, `analyze` | `lemma`, `lemmatizeText`, `analyze` | Kök bulma |
 | `segment`, `segment_text`, `tokenize` | `segment`, `segmentText`, `tokenize` | Eklere ayırma, kelimelere bölme |
 | `add_suffix` | `addSuffix` | Ek ekleme |
+| `deasciify`, `deasciify_word` | `deasciify`, `deasciifyWord` | Türkçe karakter düzeltme |
+| `mask_pii`, `find_pii` | `maskPii`, `findPii` | Kişisel veri bulma ve maskeleme |
+| `syllables`, `hyphenate` | `syllables`, `hyphenate` | Heceleme |
 
 Notlar:
 - Tutarlarda tek ayraç varsa ondalık sayılır: `"1.234"` → "bir lira yirmi üç kuruş". Binlik ayraç kullanacaksanız kuruşu da yazın: `"1.234,00"`.
@@ -146,9 +193,19 @@ Kök bulma, [Universal Dependencies](https://universaldependencies.org/) BOUN ve
 |---|---|---|
 | Kelimeyi olduğu gibi bırakmak | %37,6 | — |
 | Zemberek (zeyrek 0.2) | %84,8 | ~1.200 |
-| **turkce-kit** | **%91,7** | **~14.000** |
+| **turkce-kit** | **%91,9** | **~13.000** |
 
-Kalan hataların önemli bir kısmı işaretleme tercihlerinden kaynaklanıyor. Bu veri kümeleri "belirtti → belir", "bildirdi → bil" diye ettirgen ve edilgen ekleri de soyarken turkce-kit TDK sözlüğündeki gibi "belirt", "bildir" döndürür. Kendiniz ölçmek için: [`tools/evaluate.py`](tools/evaluate.py).
+**Türkçe karakter düzeltme**, aynı ağaç bankalarının 2.079 test cümlesinin karaktersiz yazılmış haliyle ölçüldü:
+
+| | Kelime | Türkçe karakterli kelime | Cümle tamamen doğru | Zaten doğru metni bozma |
+|---|---|---|---|---|
+| Hiçbir şey yapmamak | %53,6 | %0 | %7,6 | — |
+| Deniz Yüret'in deasciifier'ı (npm `turkish-deasciifier`) | **%98,3** | **%97,6** | **%87,5** | %1,57 |
+| **turkce-kit** | %97,8 | %95,9 | %83,9 | **%0,44** |
+
+Yüret'in desen tabanlı aracı karaktersiz metinde biraz daha isabetli. turkce-kit ise zaten doğru yazılmış metni 3,5 kat daha az bozar ve İngilizce cümlelere dokunmaz. Bu yüzden karışık dataset'lerde daha güvenlidir.
+
+Kök bulmada kalan hataların önemli bir kısmı işaretleme tercihlerinden kaynaklanıyor. Bu veri kümeleri "belirtti → belir", "bildirdi → bil" diye ettirgen ve edilgen ekleri de soyarken turkce-kit TDK sözlüğündeki gibi "belirt", "bildir" döndürür. Kendiniz ölçmek için: [`tools/evaluate.py`](tools/evaluate.py) (`--deascii` ile karakter düzeltme).
 
 ## Geliştirme
 

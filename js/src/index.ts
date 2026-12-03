@@ -25,6 +25,10 @@ export {
   tokenize,
   addSuffix,
   SUFFIXES,
+  deasciify,
+  deasciifyWord,
   type Analysis,
   type TokenKind,
 } from "./morph.js";
+export { findPii, maskPii, PII_TYPES, type PiiMatch } from "./pii.js";
+export { syllables, hyphenate } from "./syllable.js";

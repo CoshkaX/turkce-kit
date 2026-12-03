@@ -1492,5 +1492,275 @@
         ]
       ]
     ]
+  ],
+  "deasciify": [
+    [
+      "Cok guzel bir gun gecirdik, Istanbul'da hava sicakti.",
+      "Çok güzel bir gün geçirdik, İstanbul'da hava sıcaktı."
+    ],
+    [
+      "Ogretmenimiz cocuklara agac dikmeyi ogretti.",
+      "Öğretmenimiz çocuklara ağaç dikmeyi öğretti."
+    ],
+    [
+      "Kus ucuyor, isik yaniyor, aci cekiyor.",
+      "Kuş uçuyor, ışık yanıyor, acı çekiyor."
+    ],
+    [
+      "Sen nasilsin? Ben iyiyim, tesekkurler.",
+      "Sen nasılsın? Ben iyiyim, teşekkürler."
+    ],
+    [
+      "Turkiye'nin baskenti Ankara'dir.",
+      "Türkiye'nin başkenti Ankara'dır."
+    ],
+    [
+      "COK GUZEL",
+      "ÇOK GÜZEL"
+    ],
+    [
+      "Geldin mi? Yaptin mi? Gorusur muyuz?",
+      "Geldin mi? Yaptın mı? Görüşür müyüz?"
+    ],
+    [
+      "Ayse ve Erdogan Ozdemir degilim dedi.",
+      "Ayşe ve Erdoğan Özdemir değilim dedi."
+    ],
+    [
+      "milli takim cok iyi",
+      "milli takım çok iyi"
+    ],
+    [
+      "cok güzel",
+      "çok güzel"
+    ],
+    [
+      "The quick brown fox jumps over the lazy dog",
+      "The quick brown fox jumps over the lazy dog"
+    ],
+    [
+      "Please send the invoice to accounts@company.com",
+      "Please send the invoice to accounts@company.com"
+    ],
+    [
+      "Siteye www.ornek.com.tr adresinden girin, sifreniz cok guclu olmali.",
+      "Siteye www.ornek.com.tr adresinden girin, şifreniz çok güçlü olmalı."
+    ],
+    [
+      "Toplanti yarin, lutfen gec kalmayin. Meeting tomorrow at 3pm.",
+      "Toplantı yarın, lütfen geç kalmayın. Meeting tomorrow at 3pm."
+    ],
+    [
+      "",
+      ""
+    ]
+  ],
+  "mask_pii": [
+    [
+      "Beni 0532 123 45 67'den ara, TC'm 10000000146.",
+      null,
+      "[{label}]",
+      "Beni [TELEFON]'den ara, TC'm [TCKN]."
+    ],
+    [
+      "IBAN: TR33 0006 1005 1978 6457 8413 26, kart 4111 1111 1111 1111",
+      null,
+      "[{label}]",
+      "IBAN: [IBAN], kart [KART]"
+    ],
+    [
+      "E-posta: ahmet.yilmaz@ornek.com.tr, plaka 34 ABC 123, sabit +90 (212) 555 12 12",
+      null,
+      "[{label}]",
+      "E-posta: [E-POSTA], plaka [PLAKA], sabit [TELEFON]"
+    ],
+    [
+      "Sipariş 12345678901, adet 5321234567, 12 TL 500 kuruş, 1234567890123456",
+      null,
+      "[{label}]",
+      "Sipariş 12345678901, adet [TELEFON], 12 TL 500 kuruş, 1234567890123456"
+    ],
+    [
+      "Vergi no: 1776213899",
+      null,
+      "[{label}]",
+      "Vergi no: 1776213899"
+    ],
+    [
+      "Vergi no: 1776213899",
+      [
+        "vkn"
+      ],
+      "[{label}]",
+      "Vergi no: [VKN]"
+    ],
+    [
+      "TC 10000000146 tel 0532 123 45 67",
+      [
+        "tckn"
+      ],
+      "***",
+      "TC *** tel 0532 123 45 67"
+    ],
+    [
+      "TC 10000000146",
+      null,
+      "<{type}>",
+      "TC <tckn>"
+    ]
+  ],
+  "find_pii": [
+    [
+      "Beni 0532 123 45 67'den ara, TC'm 10000000146.",
+      [
+        [
+          "phone",
+          5,
+          19,
+          "0532 123 45 67"
+        ],
+        [
+          "tckn",
+          34,
+          45,
+          "10000000146"
+        ]
+      ]
+    ],
+    [
+      "𝐀 10000000146",
+      [
+        [
+          "tckn",
+          2,
+          13,
+          "10000000146"
+        ]
+      ]
+    ]
+  ],
+  "mask_pii_errors": [
+    [
+      "metin",
+      [
+        "yokboyle"
+      ]
+    ]
+  ],
+  "syllables": [
+    [
+      "kitaplarımız",
+      [
+        "ki",
+        "tap",
+        "la",
+        "rı",
+        "mız"
+      ]
+    ],
+    [
+      "saat",
+      [
+        "sa",
+        "at"
+      ]
+    ],
+    [
+      "aile",
+      [
+        "a",
+        "i",
+        "le"
+      ]
+    ],
+    [
+      "kardeş",
+      [
+        "kar",
+        "deş"
+      ]
+    ],
+    [
+      "Türkçe",
+      [
+        "Türk",
+        "çe"
+      ]
+    ],
+    [
+      "kontrol",
+      [
+        "kon",
+        "trol"
+      ]
+    ],
+    [
+      "elektrik",
+      [
+        "e",
+        "lek",
+        "trik"
+      ]
+    ],
+    [
+      "spor",
+      [
+        "spor"
+      ]
+    ],
+    [
+      "İstanbul",
+      [
+        "İs",
+        "tan",
+        "bul"
+      ]
+    ],
+    [
+      "Ankara'ya",
+      [
+        "An",
+        "ka",
+        "ra'",
+        "ya"
+      ]
+    ],
+    [
+      "THY",
+      [
+        "THY"
+      ]
+    ],
+    [
+      "öğretmen",
+      [
+        "öğ",
+        "ret",
+        "men"
+      ]
+    ],
+    [
+      "şiir",
+      [
+        "şi",
+        "ir"
+      ]
+    ],
+    [
+      "",
+      []
+    ]
+  ],
+  "hyphenate": [
+    [
+      "Kitaplarımızı okuduk, Ankara'ya gittik.",
+      "-",
+      "Ki-tap-la-rı-mı-zı o-ku-duk, An-ka-ra'-ya git-tik."
+    ],
+    [
+      "Sa-at 3'te",
+      "·",
+      "Sa-at 3'te"
+    ]
   ]
 }

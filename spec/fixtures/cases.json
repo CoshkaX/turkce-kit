@@ -1,9 +1,155 @@
 [
-  {"input": "zor.csv", "output": "zor.out.csv", "args": ["-c", "metin", "--op", "lemma", "--op", "segment", "--op", "title", "--op", "upper", "-c", "ad", "--op", "suffix:plural+genitive", "--op", "slug", "--op", "ascii", "-c", "tc", "--op", "tckn", "-c", "tel", "--op", "phone", "-c", "plaka", "--op", "plate", "-c", "iban", "--op", "iban", "-c", "tutar", "--op", "amount_words:USD", "--op", "number_words"]},
-  {"input": "zor.csv", "output": "zor.inplace.out.csv", "args": ["-c", "metin", "--op", "kök", "--in-place"]},
-  {"input": "zor.csv", "output": "zor.out.tsv", "args": ["-c", "metin", "--op", "lemma"]},
-  {"input": "windows1254.csv", "output": "windows1254.out.csv", "args": ["-c", "yorum", "--op", "lemma", "--op", "segment", "-c", "ad", "--op", "suffix:dative", "-c", "tutar", "--op", "amount_words"]},
-  {"input": "ornek.tsv", "output": "ornek.out.tsv", "args": ["-c", "a", "--op", "lemma", "-c", "b", "--op", "suffix:ablative"]},
-  {"input": "ornek.jsonl", "output": "ornek.out.jsonl", "args": ["-c", "metin", "--op", "lemma", "--op", "segment"]},
-  {"input": "ornek.jsonl", "output": "ornek.inplace.out.jsonl", "args": ["-c", "metin", "--op", "lemma", "--in-place"]}
+  {
+    "input": "zor.csv",
+    "output": "zor.out.csv",
+    "args": [
+      "-c",
+      "metin",
+      "--op",
+      "lemma",
+      "--op",
+      "segment",
+      "--op",
+      "title",
+      "--op",
+      "upper",
+      "-c",
+      "ad",
+      "--op",
+      "suffix:plural+genitive",
+      "--op",
+      "slug",
+      "--op",
+      "ascii",
+      "-c",
+      "tc",
+      "--op",
+      "tckn",
+      "-c",
+      "tel",
+      "--op",
+      "phone",
+      "-c",
+      "plaka",
+      "--op",
+      "plate",
+      "-c",
+      "iban",
+      "--op",
+      "iban",
+      "-c",
+      "tutar",
+      "--op",
+      "amount_words:USD",
+      "--op",
+      "number_words"
+    ]
+  },
+  {
+    "input": "zor.csv",
+    "output": "zor.inplace.out.csv",
+    "args": [
+      "-c",
+      "metin",
+      "--op",
+      "kök",
+      "--in-place"
+    ]
+  },
+  {
+    "input": "zor.csv",
+    "output": "zor.out.tsv",
+    "args": [
+      "-c",
+      "metin",
+      "--op",
+      "lemma"
+    ]
+  },
+  {
+    "input": "windows1254.csv",
+    "output": "windows1254.out.csv",
+    "args": [
+      "-c",
+      "yorum",
+      "--op",
+      "lemma",
+      "--op",
+      "segment",
+      "-c",
+      "ad",
+      "--op",
+      "suffix:dative",
+      "-c",
+      "tutar",
+      "--op",
+      "amount_words"
+    ]
+  },
+  {
+    "input": "ornek.tsv",
+    "output": "ornek.out.tsv",
+    "args": [
+      "-c",
+      "a",
+      "--op",
+      "lemma",
+      "-c",
+      "b",
+      "--op",
+      "suffix:ablative"
+    ]
+  },
+  {
+    "input": "ornek.jsonl",
+    "output": "ornek.out.jsonl",
+    "args": [
+      "-c",
+      "metin",
+      "--op",
+      "lemma",
+      "--op",
+      "segment"
+    ]
+  },
+  {
+    "input": "ornek.jsonl",
+    "output": "ornek.inplace.out.jsonl",
+    "args": [
+      "-c",
+      "metin",
+      "--op",
+      "lemma",
+      "--in-place"
+    ]
+  },
+  {
+    "input": "yorumlar.csv",
+    "output": "yorumlar.out.csv",
+    "args": [
+      "-c",
+      "yorum",
+      "--op",
+      "deascii",
+      "--op",
+      "syllables",
+      "-c",
+      "musteri_notu",
+      "--op",
+      "mask",
+      "--op",
+      "mask:tckn"
+    ]
+  },
+  {
+    "input": "yorumlar.csv",
+    "output": "yorumlar.inplace.out.csv",
+    "args": [
+      "-c",
+      "musteri_notu",
+      "--op",
+      "kvkk",
+      "--in-place"
+    ]
+  }
 ]

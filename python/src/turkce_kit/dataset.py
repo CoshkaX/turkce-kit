@@ -24,7 +24,7 @@ import sys
 import time
 from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
 
-from . import _case, _morph, _numbers, _text, _validators
+from . import _case, _morph, _numbers, _pii, _syllable, _text, _validators
 
 __all__ = ["OPS", "ALIASES", "get_op", "op_names", "process_file", "process_rows", "detect_format"]
 
@@ -47,6 +47,12 @@ def _suffix_op(arg: Optional[str]) -> Op:
     return lambda v: _morph.add_suffix(v.strip(), *names) if v.strip() else ""
 
 
+def _mask_op(arg: Optional[str]) -> Op:
+    types = [t for t in (arg or "").replace(",", "+").split("+") if t] or None
+    _pii.mask_pii("", types)  # geçersiz tür adını baştan yakala
+    return lambda v: _pii.mask_pii(v, types)
+
+
 def _number_words(v: str) -> str:
     s = v.strip().replace(" ", "")
     if not re.fullmatch(r"[+-]?([0-9]+|[0-9]{1,3}(\.[0-9]{3})+)", s):
@@ -60,6 +66,11 @@ OPS: Dict[str, Tuple[str, Callable[[Optional[str]], Op]]] = {
     "segment": ("Kelimeleri kök ve eklerine ayırır: 'evlerimizde' -> 'ev+ler+imiz+de' (ayraç: segment:|)",
                 lambda a: (lambda v: _morph.segment_text(v, a or "+"))),
     "suffix": ("Ek ekler: suffix:dative -> 'Ankara' -> 'Ankara'ya' (birden çok: suffix:plural+locative)", _suffix_op),
+    "deascii": ("Türkçe karakterleri düzeltir: 'cok guzel' -> 'çok güzel'", lambda a: _morph.deasciify),
+    "mask": ("Kişisel verileri maskeler: TCKN, IBAN, telefon, e-posta, kart, plaka (mask:tckn+phone ile seçilir)",
+             lambda a: _mask_op(a)),
+    "syllables": ("Heceler: 'kitaplarımız' -> 'ki-tap-la-rı-mız' (ayraç: syllables:·)",
+                  lambda a: (lambda v: _syllable.hyphenate(v, a or "-"))),
     "lower": ("Türkçe küçük harf: 'IŞIK' -> 'ışık'", lambda a: _case.lower),
     "upper": ("Türkçe büyük harf: 'istanbul' -> 'İSTANBUL'", lambda a: _case.upper),
     "title": ("Kelime başlarını büyütür: 'ali veli' -> 'Ali Veli'", lambda a: _case.title),
@@ -76,6 +87,8 @@ OPS: Dict[str, Tuple[str, Callable[[Optional[str]], Op]]] = {
 }
 
 ALIASES = {
+    "turkce": "deascii", "türkçe": "deascii", "duzelt": "deascii", "düzelt": "deascii", "maskele": "mask",
+    "kvkk": "mask", "hece": "syllables", "heceler": "syllables",
     "kok": "lemma", "kök": "lemma", "ekler": "segment", "ek": "suffix", "kucuk": "lower", "küçük": "lower",
     "buyuk": "upper", "büyük": "upper", "baslik": "title", "başlık": "title", "yaziya": "number_words",
     "yazıya": "number_words", "tutar": "amount_words", "telefon": "phone", "plaka": "plate",
@@ -102,7 +115,7 @@ def get_op(spec: str) -> Op:
 
 def _column_name(column: str, spec: str) -> str:
     name, arg = _split_spec(spec)
-    if arg and name in ("suffix", "amount_words"):
+    if arg and name in ("suffix", "amount_words", "mask"):
         return f"{column}_{name}_{arg.replace('+', '_').replace(',', '_')}"
     return f"{column}_{name}"
 

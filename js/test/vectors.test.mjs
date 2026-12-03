@@ -44,6 +44,13 @@ each("lemmatize_text", ([i, o]) => assert.equal(tk.lemmatizeText(i), o));
 each("segment_text", ([i, o]) => assert.equal(tk.segmentText(i), o));
 each("tokenize", ([i, o]) => assert.deepEqual(tk.tokenize(i), o));
 
+each("deasciify", ([i, o]) => assert.equal(tk.deasciify(i), o));
+each("mask_pii", ([t, types, mask, o]) => assert.equal(tk.maskPii(t, types ?? undefined, mask), o));
+each("find_pii", ([t, o]) => assert.deepEqual(tk.findPii(t).map((m) => [m.type, m.start, m.end, m.value]), o));
+each("mask_pii_errors", ([t, types]) => assert.throws(() => tk.maskPii(t, types), RangeError));
+each("syllables", ([i, o]) => assert.deepEqual(tk.syllables(i), o));
+each("hyphenate", ([t, sep, o]) => assert.equal(tk.hyphenate(t, sep), o));
+
 test("JS'e özgü: analyze", () => {
   const a = tk.analyze("evlerimizde")[0];
   assert.deepEqual([a.lemma, a.pos, a.morphemes, a.segments], ["ev", "N", ["pl", "p1pl", "loc"], ["ev", "ler", "imiz", "de"]]);

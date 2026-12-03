@@ -1,13 +1,14 @@
 turkce-kit
 Copyright (c) 2026 CoshkaX
 
-Bu ürün, Zemberek-NLP projesinden türetilmiş bir sözlük içerir
-(spec/lexicon.tsv ve paketlerdeki kopyaları):
+Bu ürün, Zemberek-NLP projesinden türetilmiş bir sözlük ve kelime sıklık listesi içerir
+(spec/lexicon.tsv, spec/forms.txt ve paketlerdeki kopyaları):
 
   Zemberek-NLP
   Copyright 2018 Ahmet A. Akın, Mehmet D. Akın
   https://github.com/ahmetaa/zemberek-nlp
   Apache License, Version 2.0: http://www.apache.org/licenses/LICENSE-2.0
 
-Sözlük, tools/build_lexicon.py ile Zemberek'in master-dictionary.dict, non-tdk.dict,
-proper.dict ve first-10K dosyalarından biçim değiştirilerek üretilmiştir.
+Bu dosyalar, tools/build_lexicon.py ile Zemberek'in master-dictionary.dict, non-tdk.dict,
+proper.dict, person-names.dict, proper-from-corpus.dict ve first-10K dosyalarından biçim
+değiştirilerek üretilmiştir.

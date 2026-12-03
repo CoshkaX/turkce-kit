@@ -26,9 +26,10 @@ def test_cli_fixtures(case, tmp_path, monkeypatch):
     assert out.read_bytes() == (FIXTURES / case["output"]).read_bytes()
 
 
-def test_lexicon_copy_is_in_sync():
-    packaged = ROOT / "python" / "src" / "turkce_kit" / "data" / "lexicon.tsv"
-    assert packaged.read_bytes() == (ROOT / "spec" / "lexicon.tsv").read_bytes()
+@pytest.mark.parametrize("name", ["lexicon.tsv", "forms.txt"])
+def test_data_copies_are_in_sync(name):
+    packaged = ROOT / "python" / "src" / "turkce_kit" / "data" / name
+    assert packaged.read_bytes() == (ROOT / "spec" / name).read_bytes()
 
 
 def test_process_file_api_and_gzip(tmp_path):

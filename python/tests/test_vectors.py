@@ -137,3 +137,35 @@ def test_segment_text(case):
 @cases("tokenize")
 def test_tokenize(case):
     assert [list(t) for t in tk.tokenize(case[0])] == case[1]
+
+
+@cases("deasciify")
+def test_deasciify(case):
+    assert tk.deasciify(case[0]) == case[1]
+
+
+@cases("mask_pii")
+def test_mask_pii(case):
+    text, types, mask, expected = case
+    assert tk.mask_pii(text, types, mask) == expected
+
+
+@cases("find_pii")
+def test_find_pii(case):
+    assert [list(m) for m in tk.find_pii(case[0])] == case[1]
+
+
+@cases("mask_pii_errors")
+def test_mask_pii_errors(case):
+    with pytest.raises(ValueError):
+        tk.mask_pii(case[0], case[1])
+
+
+@cases("syllables")
+def test_syllables(case):
+    assert tk.syllables(case[0]) == case[1]
+
+
+@cases("hyphenate")
+def test_hyphenate(case):
+    assert tk.hyphenate(case[0], case[1]) == case[2]
