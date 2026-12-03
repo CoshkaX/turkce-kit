@@ -56,6 +56,8 @@ turkce-kit process veri.csv -o cikti.csv -c metin --op kök --in-place      # s�
 turkce-kit lemma "Gidiyorlardı ama gelemediler"                            # → git ama gel
 ```
 
+`turkce-kit --help` tüm komutları gösterir. Windows'ta `turkce-kit` komutu bulunamıyor ya da engelleniyorsa Python'dan çalıştırın: `python -m turkce_kit --help` (modül adında tire değil alt çizgi var).
+
 | İşlem (`--op`) | Ne yapar |
 |---|---|
 | `deascii` (`düzelt`) | Türkçe karakterleri düzeltir: "cok guzel" → "çok güzel" |

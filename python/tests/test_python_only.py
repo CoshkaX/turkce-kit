@@ -48,3 +48,12 @@ def test_analyze_details():
     a = tk.analyze("evlerimizde")[0]
     assert (a.lemma, a.pos, a.morphemes, a.segments) == ("ev", "N", ("pl", "p1pl", "loc"), ("ev", "ler", "imiz", "de"))
     assert tk.analyze("qqqq") == []
+
+
+def test_python_m_turkce_kit():
+    import subprocess
+    import sys
+
+    out = subprocess.run([sys.executable, "-m", "turkce_kit", "deascii", "cok guzel"],
+                         capture_output=True, text=True, check=True).stdout
+    assert out.strip() == "çok güzel"
