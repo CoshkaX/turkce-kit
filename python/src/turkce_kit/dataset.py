@@ -92,7 +92,11 @@ ALIASES = {
     "kok": "lemma", "kök": "lemma", "ekler": "segment", "ek": "suffix", "kucuk": "lower", "küçük": "lower",
     "buyuk": "upper", "büyük": "upper", "baslik": "title", "başlık": "title", "yaziya": "number_words",
     "yazıya": "number_words", "tutar": "amount_words", "telefon": "phone", "plaka": "plate",
+    "tc": "tckn", "kimlik": "tckn", "vergi": "vkn", "sayi": "number_words", "sayı": "number_words",
+    "ingilizce": "ascii", "link": "slug",
 }
+# Türkçe karakter yazmadan da: duzelt, kok, kucuk... (ve büyük harfle: KÖK)
+_ALIASES_ASCII = {_text.to_ascii(k): v for k, v in ALIASES.items()}
 
 
 def op_names() -> List[str]:
@@ -101,7 +105,8 @@ def op_names() -> List[str]:
 
 def _split_spec(spec: str) -> Tuple[str, Optional[str]]:
     name, _, arg = spec.partition(":")
-    name = ALIASES.get(name.strip().lower(), name.strip().lower())
+    key = name.strip().lower()
+    name = ALIASES.get(key) or _ALIASES_ASCII.get(_text.to_ascii(key)) or key
     if name not in OPS:
         raise ValueError(f"Bilinmeyen işlem: {spec!r}. Kullanılabilir işlemler: {', '.join(OPS)}")
     return name, (arg if arg else None)

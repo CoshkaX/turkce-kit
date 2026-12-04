@@ -70,15 +70,20 @@ export const ALIASES: Record<string, string> = {
   kok: "lemma", "kök": "lemma", ekler: "segment", ek: "suffix", kucuk: "lower", "küçük": "lower",
   buyuk: "upper", "büyük": "upper", baslik: "title", "başlık": "title", yaziya: "number_words",
   "yazıya": "number_words", tutar: "amount_words", telefon: "phone", plaka: "plate",
+  tc: "tckn", kimlik: "tckn", vergi: "vkn", sayi: "number_words", "sayı": "number_words",
+  ingilizce: "ascii", link: "slug",
 };
+// Türkçe karakter yazmadan da: duzelt, kok, kucuk... (ve büyük harfle: KÖK)
+const ALIASES_ASCII: Record<string, string> = Object.fromEntries(Object.entries(ALIASES).map(([k, v]) => [toAscii(k), v]));
 
 const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 
-function splitSpec(spec: string): [string, string | null] {
+export function splitSpec(spec: string): [string, string | null] {
   const at = spec.indexOf(":");
   const rawName = (at >= 0 ? spec.slice(0, at) : spec).trim().toLowerCase();
   const arg = at >= 0 ? spec.slice(at + 1) : "";
-  const name = own(ALIASES, rawName) ? ALIASES[rawName]! : rawName;
+  const folded = toAscii(rawName);
+  const name = own(ALIASES, rawName) ? ALIASES[rawName]! : own(ALIASES_ASCII, folded) ? ALIASES_ASCII[folded]! : rawName;
   if (!own(OPS, name)) throw new RangeError(`Bilinmeyen işlem: '${spec}'. Kullanılabilir işlemler: ${Object.keys(OPS).join(", ")}`);
   return [name, arg ? arg : null];
 }

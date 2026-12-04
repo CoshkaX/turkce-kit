@@ -106,3 +106,30 @@ def test_parquet_roundtrip(tmp_path):
     t = pq.read_table(out).to_pydict()
     assert t["metin_lemma"] == ["ev", None]
     assert t["metin_segment"] == ["Ev+ler+imiz+de+ki+ler", None]
+
+
+_CLI_CASES = json.loads((ROOT / "spec" / "cli_cases.json").read_text("utf-8"))
+
+
+@pytest.mark.parametrize("case", _CLI_CASES, ids=[" ".join(c["args"])[:40] or "(boş)" for c in _CLI_CASES])
+def test_cli_cases(case, capsys, monkeypatch):
+    import io
+
+    monkeypatch.setattr("sys.stdin", io.StringIO(case.get("stdin", "")))
+    code = cli.main(case["args"])
+    assert (capsys.readouterr().out, code) == (case["stdout"], case["code"])
+
+
+def test_default_output():
+    assert cli.default_output("yorumlar.csv") == "yorumlar_islenmis.csv"
+    assert cli.default_output("veri.jsonl.gz") == "veri_islenmis.jsonl.gz"
+    assert cli.default_output("klasor/veri") == "klasor/veri_islenmis"
+    assert cli.default_output("-") == "-"
+
+
+def test_cli_default_output_file(tmp_path):
+    src = tmp_path / "yorumlar.csv"
+    src.write_text("yorum\ncok guzel\n", "utf-8")
+    assert cli.main(["isle", str(src), "-c", "yorum", "--op", "duzelt,hece", "-q"]) == 0
+    assert (tmp_path / "yorumlar_islenmis.csv").read_text("utf-8") == \
+        "yorum,yorum_deascii,yorum_syllables\ncok guzel,çok güzel,cok gu-zel\n"

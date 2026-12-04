@@ -44,3 +44,19 @@ test("cli: metin komutları ve hata mesajları", () => {
   assert.equal(bad.status, 2);
   assert.match(bad.stderr, /önce sütun verin/);
 });
+
+const CLI_CASES = JSON.parse(readFileSync(fileURLToPath(new URL("../../spec/cli_cases.json", import.meta.url)), "utf8"));
+for (const c of CLI_CASES) {
+  test(`cli: ${c.args.join(" ").slice(0, 40) || "(boş)"}`, () => {
+    const r = spawnSync(process.execPath, [CLI, ...c.args], { encoding: "utf8", input: c.stdin ?? "" });
+    assert.deepEqual([r.stdout, r.status], [c.stdout, c.code]);
+  });
+}
+
+test("cli: çıktı verilmezse DOSYA_islenmis", () => {
+  const src = join(tmp, "yorumlar.csv");
+  writeFileSync(src, "yorum\ncok guzel\n");
+  const r = spawnSync(process.execPath, [CLI, "isle", src, "-c", "yorum", "--op", "duzelt,hece", "-q"], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(readFileSync(join(tmp, "yorumlar_islenmis.csv"), "utf8"), "yorum,yorum_deascii,yorum_syllables\ncok guzel,çok güzel,cok gu-zel\n");
+});

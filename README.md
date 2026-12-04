@@ -17,7 +17,7 @@ sort(["şeker", "su", "çay"])      → ["çay", "su", "şeker"]
 amount_to_words("1.234,56")       → "bin iki yüz otuz dört lira elli altı kuruş"
 ```
 
-- **Dataset'ler için:** `turkce-kit process veri.csv -o cikti.csv -c yorum --op lemma`. Dosya akış olarak işlenir, bellekte tutulmaz; CSV/TSV/JSONL/Parquet ve `.gz` desteklenir.
+- **Dataset'ler için:** `turkce isle veri.csv -c yorum --op kok`. Dosya akış olarak işlenir, bellekte tutulmaz; CSV/TSV/JSONL/Parquet ve `.gz` desteklenir.
 - **Doğruluk:** Kök bulmada elle işaretlenmiş Türkçe veride **%92,0** (Zemberek %84,8). Türkçe karakter düzeltmede kelimelerin **%98,2**'si, cümlelerin **%86,4**'ü tamamen doğru ([ölçüm](#doğruluk)).
 - **İki dil, tek gerçek:** Python ve TypeScript sürümleri aynı test dosyalarından byte byte aynı çıktıyla geçer.
 - **Bağımlılık yok.** Sözlük pakete gömülüdür, internet gerekmez.
@@ -29,12 +29,29 @@ pip install turkce-kit              # Python 3.10+   (Parquet için: pip install
 npm install turkce-kit              # Node 18+, tarayıcı; ESM + CommonJS + TypeScript tipleri
 ```
 
-## Dataset'ler: komut satırı
+## Komut satırı
 
-Her `--op`, kendinden önce yazılan `-c` sütun(lar)ına uygulanır ve sonuç yeni bir sütuna yazılır:
+Kurunca `turkce-kit` komutu gelir; kısa adı `turkce`. Bütün komutların Türkçe adı var ve Türkçe karakter yazmak gerekmez (`duzelt` = `düzelt`).
 
 ```bash
-turkce-kit process yorumlar.csv -o temiz.csv -c yorum --op deascii --op syllables -c musteri_notu --op mask
+turkce duzelt "Cok guzel bir gun gecirdik"     # Çok güzel bir gün geçirdik
+turkce kok "Kitaplarımızı okuyamadık"          # kitap oku
+turkce ek Ankara yonelme                       # Ankara'ya
+turkce yaziya 1234                             # bin iki yüz otuz dört
+turkce tc 10000000146                          # true
+turkce plaka 34abc123                          # 34 ABC 123
+turkce yardim                                  # bütün komutlar
+turkce islemler                                # bütün işlemler ve Türkçe adları
+```
+
+Metin verilmezse satır satır girdi okunur (`cat metin.txt | turkce duzelt`), `-d metin.txt` ile dosyadan da okunur. Windows'ta komut bulunamıyor ya da engelleniyorsa: `python -m turkce_kit duzelt "cok guzel"` (modül adında tire değil alt çizgi var).
+
+### Dataset'ler
+
+Her `--op`, kendinden önce yazılan `-c` sütun(lar)ına uygulanır ve sonuç yeni bir sütuna yazılır. Birden çok işlem virgülle de yazılabilir; `-o` verilmezse çıktı dosyanın yanına `_islenmis` ekiyle yazılır:
+
+```bash
+turkce isle yorumlar.csv -c yorum --op duzelt,hece -c musteri_notu --op kvkk     # -> yorumlar_islenmis.csv
 ```
 
 | yorum | musteri_notu | yorum_deascii | yorum_syllables | musteri_notu_mask |
@@ -44,19 +61,18 @@ turkce-kit process yorumlar.csv -o temiz.csv -c yorum --op deascii --op syllable
 Her işlem **özgün** sütuna uygulanır, sırayla değil. Karakterleri eksik bir sütunda önce düzeltip sonra kök bulmak için iki adımda çalıştırın:
 
 ```bash
-turkce-kit process yorumlar.csv -o adim1.csv -c yorum --op deascii --in-place
-turkce-kit process adim1.csv -o adim2.csv -c yorum --op lemma        # "Çok güzel bir ürün" -> "çok güzel bir ürün"
+turkce isle yorumlar.csv -o adim1.csv -c yorum --op duzelt --in-place
+turkce isle adim1.csv -o adim2.csv -c yorum --op kok        # "Çok güzel bir ürün" -> "çok güzel bir ürün"
 ```
 
 ```bash
-turkce-kit ops                                   # tüm işlemleri listeler
-turkce-kit process veri.jsonl.gz -o cikti.jsonl.gz -c metin --op lemma --workers 8
-turkce-kit process musteri.csv -o cikti.csv -c tc --op tckn -c tel --op phone -c iban --op iban
-turkce-kit process veri.csv -o cikti.csv -c metin --op kök --in-place      # sütunun kendisini değiştir
-turkce-kit lemma "Gidiyorlardı ama gelemediler"                            # → git ama gel
+turkce isle veri.jsonl.gz -o cikti.jsonl.gz -c metin --op kok --workers 8
+turkce isle musteri.csv -c tc --op tc -c tel --op telefon -c iban --op iban
+turkce isle veri.csv -c metin --op kok --in-place      # sütunun kendisini değiştir
+turkce isle --help                                     # bütün seçenekler
 ```
 
-`turkce-kit --help` tüm komutları gösterir. Windows'ta `turkce-kit` komutu bulunamıyor ya da engelleniyorsa Python'dan çalıştırın: `python -m turkce_kit --help` (modül adında tire değil alt çizgi var).
+İngilizce adlar da çalışır: `turkce-kit process`, `--op lemma`, `deascii`, `mask`...
 
 | İşlem (`--op`) | Ne yapar |
 |---|---|

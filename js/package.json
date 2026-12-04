@@ -1,6 +1,6 @@
 {
   "name": "turkce-kit",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Türkçe metin araçları: Türkçe karakter düzeltme (cok guzel -> çok güzel), kişisel veri maskeleme (KVKK), kök bulma, eklere ayırma, ek ekleme, heceleme, doğru İ/ı dönüşümü, sayıyı/tutarı yazıya çevirme, TCKN/VKN/IBAN doğrulama. Büyük CSV/JSONL dataset'leri için komut satırı aracı.",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -74,6 +74,10 @@
     "@types/node": "^20.0.0"
   },
   "bin": {
-    "turkce-kit": "dist/cli.js"
+    "turkce-kit": "dist/cli.js",
+    "turkce": "dist/cli.js"
+  },
+  "overrides": {
+    "esbuild": "^0.28.1"
   }
 }

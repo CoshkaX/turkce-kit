@@ -672,6 +672,8 @@ const ALIASES: Record<string, string> = {
   "araç": "instrumental", "eşitlik": "equative", benim: "p1sg", senin: "p2sg", onun: "p3sg",
   bizim: "p1pl", sizin: "p2pl", "onların": "p3pl",
 };
+// Türkçe karakter yazmadan da: yonelme, cogul, ayrilma...
+const ALIASES_ASCII: Record<string, string> = Object.fromEntries(Object.entries(ALIASES).map(([k, v]) => [toAsciiFold(k), v]));
 const LETTER_NAMES: Record<string, string> = {
   a: "a", b: "be", c: "ce", "ç": "çe", d: "de", e: "e", f: "fe", g: "ge", "ğ": "yumuşakge",
   h: "he", "ı": "ı", i: "i", j: "je", k: "ke", l: "le", m: "me", n: "ne", o: "o", "ö": "ö",
@@ -720,7 +722,8 @@ export function addSuffix(word: string, ...suffixes: string[]): string {
   if (!word || suffixes.length === 0) return word;
   let names: string[] = suffixes.map((s) => {
     const l = lower(s);
-    const key = own(ALIASES, l) ? ALIASES[l]! : s;
+    const la = toAsciiFold(l);
+    const key = own(ALIASES, l) ? ALIASES[l]! : own(ALIASES_ASCII, la) ? ALIASES_ASCII[la]! : s;
     if (!own(SUFFIXES, key)) throw new RangeError(`Bilinmeyen ek: ${JSON.stringify(s)}. Desteklenenler: ${Object.keys(SUFFIXES).join(", ")}`);
     return key;
   });

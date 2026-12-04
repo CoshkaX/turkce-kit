@@ -684,6 +684,8 @@ _ALIASES = {
     "araç": "instrumental", "eşitlik": "equative", "benim": "p1sg", "senin": "p2sg", "onun": "p3sg",
     "bizim": "p1pl", "sizin": "p2pl", "onların": "p3pl",
 }
+# Türkçe karakter yazmadan da: yonelme, cogul, ayrilma...
+_ALIASES_ASCII = {_ascii(k): v for k, v in _ALIASES.items()}
 _LETTER_NAMES = {
     "a": "a", "b": "be", "c": "ce", "ç": "çe", "d": "de", "e": "e", "f": "fe", "g": "ge", "ğ": "yumuşakge",
     "h": "he", "ı": "ı", "i": "i", "j": "je", "k": "ke", "l": "le", "m": "me", "n": "ne", "o": "o", "ö": "ö",
@@ -731,7 +733,7 @@ def add_suffix(word: str, *suffixes: str) -> str:
         return word
     names = []
     for s in suffixes:
-        key = _ALIASES.get(lower(s), s)
+        key = _ALIASES.get(lower(s)) or _ALIASES_ASCII.get(_ascii(lower(s))) or s
         if key not in SUFFIXES:
             raise ValueError(f"Bilinmeyen ek: {s!r}. Desteklenenler: {', '.join(SUFFIXES)}")
         names.append(key)

@@ -1,0 +1,330 @@
+[
+ {
+  "args": [
+   "duzelt",
+   "Cok guzel bir gun gecirdik"
+  ],
+  "stdout": "Çok güzel bir gün geçirdik\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "deascii",
+   "Su anda onbes kisi yuruyuse cikti."
+  ],
+  "stdout": "Şu anda onbeş kişi yürüyüşe çıktı.\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "kok",
+   "Kitaplarımızı",
+   "okuyamadık"
+  ],
+  "stdout": "kitap oku\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "KÖK",
+   "Evlerimizde"
+  ],
+  "stdout": "ev\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "ekler",
+   "evlerimizde"
+  ],
+  "stdout": "ev+ler+imiz+de\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "segment:|",
+   "evlerimizde"
+  ],
+  "stdout": "ev|ler|imiz|de\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "kvkk",
+   "TC: 10000000146, tel 0532 123 45 67"
+  ],
+  "stdout": "TC: [TCKN], tel [TELEFON]\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "mask:tckn",
+   "TC: 10000000146, tel 0532 123 45 67"
+  ],
+  "stdout": "TC: [TCKN], tel 0532 123 45 67\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "hece",
+   "kitaplarımız"
+  ],
+  "stdout": "ki-tap-la-rı-mız\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "ek",
+   "Ankara",
+   "yonelme"
+  ],
+  "stdout": "Ankara'ya\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "ek",
+   "ev",
+   "cogul",
+   "bulunma"
+  ],
+  "stdout": "evlerde\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "ek:ilgi",
+   "THY"
+  ],
+  "stdout": "THY'nin\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "yaziya",
+   "1234"
+  ],
+  "stdout": "bin iki yüz otuz dört\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "tutar",
+   "123,45"
+  ],
+  "stdout": "yüz yirmi üç lira kırk beş kuruş\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "tutar:USD",
+   "10"
+  ],
+  "stdout": "on dolar\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "tc",
+   "10000000146"
+  ],
+  "stdout": "true\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "tc",
+   "12345678901"
+  ],
+  "stdout": "false\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "vergi",
+   "1234567890"
+  ],
+  "stdout": "true\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "iban",
+   "TR330006100519786457841326"
+  ],
+  "stdout": "TR33 0006 1005 1978 6457 8413 26\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "telefon",
+   "0532 123 45 67"
+  ],
+  "stdout": "+905321234567\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "plaka",
+   "34abc123"
+  ],
+  "stdout": "34 ABC 123\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "kucuk",
+   "IŞIK"
+  ],
+  "stdout": "ışık\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "buyuk",
+   "istanbul"
+  ],
+  "stdout": "İSTANBUL\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "baslik",
+   "ali veli"
+  ],
+  "stdout": "Ali Veli\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "ascii",
+   "Çağrı"
+  ],
+  "stdout": "Cagri\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "slug",
+   "Kâğıt Fiyatları"
+  ],
+  "stdout": "kagit-fiyatlari\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "duzelt"
+  ],
+  "stdin": "cok guzel\nsicak bir gun\n",
+  "stdout": "çok güzel\nsıcak bir gün\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "yaziya"
+  ],
+  "stdin": "12\nabc\n7\n",
+  "stdout": "on iki\n\nyedi\n",
+  "code": 2
+ },
+ {
+  "args": [
+   "help"
+  ],
+  "stdout": "kullanım: turkce-kit KOMUT [METİN...]\n\nTürkçe metin araçları. Her komutun Türkçe adı da çalışır (parantez içinde);\nTürkçe karakter yazmak gerekmez: duzelt = düzelt, kok = kök.\n\nMetin komutları (metin verilmezse satır satır girdi okunur, -d DOSYA ile dosyadan):\n  deascii (duzelt)     Türkçe karakterleri düzeltir: cok guzel -> çok güzel\n  lemma (kok)          kelimeleri köklerine indirir: kitaplarımızı -> kitap\n  segment (ekler)      kelimeleri kök ve eklerine ayırır: ev+ler+imiz+de\n  mask (kvkk)          kişisel verileri maskeler: TCKN, IBAN, telefon, e-posta...\n  syllables (hece)     hecelere ayırır: ki-tap-lar\n  suffix (ek)          kelimeye ek ekler: turkce-kit ek Ankara yonelme -> Ankara'ya\n  ...ve diğer bütün işlemler: yaziya, tutar, tc, vergi, iban, telefon, plaka,\n     kucuk, buyuk, baslik, ascii, slug (liste: turkce-kit islemler)\n\nDosya komutları (CSV, TSV, JSONL, Parquet; .gz de olur):\n  process (isle) DOSYA -c SÜTUN --op İŞLEM [-o ÇIKTI]\n                       çıktı verilmezse DOSYA_islenmis.csv gibi yanına yazılır\n  ops (islemler)       --op ile kullanılabilecek işlemleri listeler\n\nDiğer:\n  help (yardim)        bu yardımı gösterir; turkce-kit isle --help: dosya seçenekleri\n  --version (surum)    sürümü gösterir\n\nÖrnekler:\n  turkce-kit duzelt \"Cok guzel bir gun gecirdik\"\n  turkce-kit kok \"Kitaplarımızı okuyamadık\"\n  turkce-kit yaziya 1234\n  turkce-kit tc 10000000146\n  turkce-kit isle yorumlar.csv -c yorum --op duzelt,kvkk\n  turkce-kit isle musteriler.csv -c ad --op ek:yonelme -c tc --op tc\n\nKomut bulunamıyorsa (Windows): python -m turkce_kit KOMUT ...\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "yardim"
+  ],
+  "stdout": "kullanım: turkce-kit KOMUT [METİN...]\n\nTürkçe metin araçları. Her komutun Türkçe adı da çalışır (parantez içinde);\nTürkçe karakter yazmak gerekmez: duzelt = düzelt, kok = kök.\n\nMetin komutları (metin verilmezse satır satır girdi okunur, -d DOSYA ile dosyadan):\n  deascii (duzelt)     Türkçe karakterleri düzeltir: cok guzel -> çok güzel\n  lemma (kok)          kelimeleri köklerine indirir: kitaplarımızı -> kitap\n  segment (ekler)      kelimeleri kök ve eklerine ayırır: ev+ler+imiz+de\n  mask (kvkk)          kişisel verileri maskeler: TCKN, IBAN, telefon, e-posta...\n  syllables (hece)     hecelere ayırır: ki-tap-lar\n  suffix (ek)          kelimeye ek ekler: turkce-kit ek Ankara yonelme -> Ankara'ya\n  ...ve diğer bütün işlemler: yaziya, tutar, tc, vergi, iban, telefon, plaka,\n     kucuk, buyuk, baslik, ascii, slug (liste: turkce-kit islemler)\n\nDosya komutları (CSV, TSV, JSONL, Parquet; .gz de olur):\n  process (isle) DOSYA -c SÜTUN --op İŞLEM [-o ÇIKTI]\n                       çıktı verilmezse DOSYA_islenmis.csv gibi yanına yazılır\n  ops (islemler)       --op ile kullanılabilecek işlemleri listeler\n\nDiğer:\n  help (yardim)        bu yardımı gösterir; turkce-kit isle --help: dosya seçenekleri\n  --version (surum)    sürümü gösterir\n\nÖrnekler:\n  turkce-kit duzelt \"Cok guzel bir gun gecirdik\"\n  turkce-kit kok \"Kitaplarımızı okuyamadık\"\n  turkce-kit yaziya 1234\n  turkce-kit tc 10000000146\n  turkce-kit isle yorumlar.csv -c yorum --op duzelt,kvkk\n  turkce-kit isle musteriler.csv -c ad --op ek:yonelme -c tc --op tc\n\nKomut bulunamıyorsa (Windows): python -m turkce_kit KOMUT ...\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "--help"
+  ],
+  "stdout": "kullanım: turkce-kit KOMUT [METİN...]\n\nTürkçe metin araçları. Her komutun Türkçe adı da çalışır (parantez içinde);\nTürkçe karakter yazmak gerekmez: duzelt = düzelt, kok = kök.\n\nMetin komutları (metin verilmezse satır satır girdi okunur, -d DOSYA ile dosyadan):\n  deascii (duzelt)     Türkçe karakterleri düzeltir: cok guzel -> çok güzel\n  lemma (kok)          kelimeleri köklerine indirir: kitaplarımızı -> kitap\n  segment (ekler)      kelimeleri kök ve eklerine ayırır: ev+ler+imiz+de\n  mask (kvkk)          kişisel verileri maskeler: TCKN, IBAN, telefon, e-posta...\n  syllables (hece)     hecelere ayırır: ki-tap-lar\n  suffix (ek)          kelimeye ek ekler: turkce-kit ek Ankara yonelme -> Ankara'ya\n  ...ve diğer bütün işlemler: yaziya, tutar, tc, vergi, iban, telefon, plaka,\n     kucuk, buyuk, baslik, ascii, slug (liste: turkce-kit islemler)\n\nDosya komutları (CSV, TSV, JSONL, Parquet; .gz de olur):\n  process (isle) DOSYA -c SÜTUN --op İŞLEM [-o ÇIKTI]\n                       çıktı verilmezse DOSYA_islenmis.csv gibi yanına yazılır\n  ops (islemler)       --op ile kullanılabilecek işlemleri listeler\n\nDiğer:\n  help (yardim)        bu yardımı gösterir; turkce-kit isle --help: dosya seçenekleri\n  --version (surum)    sürümü gösterir\n\nÖrnekler:\n  turkce-kit duzelt \"Cok guzel bir gun gecirdik\"\n  turkce-kit kok \"Kitaplarımızı okuyamadık\"\n  turkce-kit yaziya 1234\n  turkce-kit tc 10000000146\n  turkce-kit isle yorumlar.csv -c yorum --op duzelt,kvkk\n  turkce-kit isle musteriler.csv -c ad --op ek:yonelme -c tc --op tc\n\nKomut bulunamıyorsa (Windows): python -m turkce_kit KOMUT ...\n",
+  "code": 0
+ },
+ {
+  "args": [],
+  "stdout": "kullanım: turkce-kit KOMUT [METİN...]\n\nTürkçe metin araçları. Her komutun Türkçe adı da çalışır (parantez içinde);\nTürkçe karakter yazmak gerekmez: duzelt = düzelt, kok = kök.\n\nMetin komutları (metin verilmezse satır satır girdi okunur, -d DOSYA ile dosyadan):\n  deascii (duzelt)     Türkçe karakterleri düzeltir: cok guzel -> çok güzel\n  lemma (kok)          kelimeleri köklerine indirir: kitaplarımızı -> kitap\n  segment (ekler)      kelimeleri kök ve eklerine ayırır: ev+ler+imiz+de\n  mask (kvkk)          kişisel verileri maskeler: TCKN, IBAN, telefon, e-posta...\n  syllables (hece)     hecelere ayırır: ki-tap-lar\n  suffix (ek)          kelimeye ek ekler: turkce-kit ek Ankara yonelme -> Ankara'ya\n  ...ve diğer bütün işlemler: yaziya, tutar, tc, vergi, iban, telefon, plaka,\n     kucuk, buyuk, baslik, ascii, slug (liste: turkce-kit islemler)\n\nDosya komutları (CSV, TSV, JSONL, Parquet; .gz de olur):\n  process (isle) DOSYA -c SÜTUN --op İŞLEM [-o ÇIKTI]\n                       çıktı verilmezse DOSYA_islenmis.csv gibi yanına yazılır\n  ops (islemler)       --op ile kullanılabilecek işlemleri listeler\n\nDiğer:\n  help (yardim)        bu yardımı gösterir; turkce-kit isle --help: dosya seçenekleri\n  --version (surum)    sürümü gösterir\n\nÖrnekler:\n  turkce-kit duzelt \"Cok guzel bir gun gecirdik\"\n  turkce-kit kok \"Kitaplarımızı okuyamadık\"\n  turkce-kit yaziya 1234\n  turkce-kit tc 10000000146\n  turkce-kit isle yorumlar.csv -c yorum --op duzelt,kvkk\n  turkce-kit isle musteriler.csv -c ad --op ek:yonelme -c tc --op tc\n\nKomut bulunamıyorsa (Windows): python -m turkce_kit KOMUT ...\n",
+  "code": 1
+ },
+ {
+  "args": [
+   "islemler"
+  ],
+  "stdout": "İşlemler (komut olarak da kullanılır: turkce-kit İŞLEM METİN):\n  lemma (kok, kök)\n      Her kelimeyi köküne indirir: 'Kitaplarımızı okuduk' -> 'kitap oku'\n  segment (ekler)\n      Kelimeleri kök ve eklerine ayırır: 'evlerimizde' -> 'ev+ler+imiz+de' (ayraç: segment:|)\n  suffix (ek)\n      Ek ekler: suffix:dative -> 'Ankara' -> 'Ankara'ya' (birden çok: suffix:plural+locative)\n  deascii (turkce, türkçe, duzelt, düzelt)\n      Türkçe karakterleri düzeltir: 'cok guzel' -> 'çok güzel'\n  mask (maskele, kvkk)\n      Kişisel verileri maskeler: TCKN, IBAN, telefon, e-posta, kart, plaka (mask:tckn+phone ile seçilir)\n  syllables (hece, heceler)\n      Heceler: 'kitaplarımız' -> 'ki-tap-la-rı-mız' (ayraç: syllables:·)\n  lower (kucuk, küçük)\n      Türkçe küçük harf: 'IŞIK' -> 'ışık'\n  upper (buyuk, büyük)\n      Türkçe büyük harf: 'istanbul' -> 'İSTANBUL'\n  title (baslik, başlık)\n      Kelime başlarını büyütür: 'ali veli' -> 'Ali Veli'\n  ascii (ingilizce)\n      Türkçe harfleri ASCII'ye çevirir: 'Çağrı' -> 'Cagri'\n  slug (link)\n      URL dostu ad: 'Kâğıt Fiyatları' -> 'kagit-fiyatlari'\n  number_words (yaziya, yazıya, sayi, sayı)\n      Tam sayıyı yazıya çevirir: '1234' -> 'bin iki yüz otuz dört'\n  amount_words (tutar)\n      Tutarı yazıya çevirir: '123,45' -> 'yüz yirmi üç lira kırk beş kuruş' (amount_words:USD)\n  tckn (tc, kimlik)\n      T.C. Kimlik No geçerli mi (true/false)\n  vkn (vergi)\n      Vergi Kimlik No geçerli mi (true/false)\n  iban\n      IBAN'ı biçimlendirir, geçersizse boş\n  phone (telefon)\n      Telefonu +90... biçimine getirir, geçersizse boş\n  plate (plaka)\n      Plakayı '34 ABC 123' biçimine getirir, geçersizse boş\n\nEk adları (ek:...): plural, accusative, dative, locative, ablative, genitive, instrumental, equative, p1sg, p2sg, p3sg, p1pl, p2pl, p3pl\n  Türkçe: çoğul, belirtme, yönelme, bulunma, ayrılma, ilgi, vasıta, eşitlik, benim, senin, onun, bizim, sizin, onların\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "isle",
+   "--help"
+  ],
+  "stdout": "kullanım: turkce-kit process DOSYA -c SÜTUN --op İŞLEM [-o ÇIKTI] [seçenekler]\n(Türkçe: turkce-kit isle ...)\n\nCSV/TSV/JSONL/Parquet dosyasındaki sütunları satır satır işler; büyük dosyalar belleğe alınmaz.\n\n  DOSYA                 girdi dosyası (- = standart girdi); .gz sıkıştırma desteklenir\n  -c, --column SÜTUN    işlenecek sütun başlığı (birden çok verilebilir)\n  --op İŞLEM            işlem; kendinden önceki sütunlara uygulanır. Virgülle birden çok:\n                        --op duzelt,kvkk (liste: turkce-kit islemler)\n  -o, --output ÇIKTI    çıktı dosyası (- = ekrana). Verilmezse: DOSYA_islenmis.uzantı\n  --in-place            yeni sütun eklemek yerine sütunun kendisini değiştir\n  --format BİÇİM        csv | tsv | jsonl | parquet (varsayılan: uzantıdan)\n  --encoding KODLAMA    girdi kodlaması (varsayılan: UTF-8, olmazsa Windows-1254)\n  --delimiter AYRAÇ     CSV ayracı (varsayılan: otomatik)\n  --bom                 çıktıya UTF-8 BOM ekle (Excel'de Türkçe karakterler için)\n  --workers N           paralel işçi sayısı (yalnız Python; varsayılan: 1)\n  --limit N             yalnızca ilk N satırı işle (deneme için)\n  -q, --quiet           ilerleme bilgisi yazma\n\nHer --op, kendinden önce yazılan -c sütun(lar)ına uygulanır:\n  -c yorum --op kok --op ekler -c ad --op ek:yonelme\n  -> yorum_lemma, yorum_segment, ad_suffix_yonelme sütunları eklenir\n\nÖrnekler:\n  turkce-kit isle yorumlar.csv -c yorum --op kok\n  turkce-kit isle yorumlar.csv -o temiz.csv -c yorum --op duzelt,kvkk\n  turkce-kit isle veri.jsonl.gz -c metin --op ekler --workers 8\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "--version"
+  ],
+  "stdout": "turkce-kit 0.2.1\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "bilinmez",
+   "x"
+  ],
+  "stdout": "",
+  "code": 2
+ },
+ {
+  "args": [
+   "ek",
+   "Ankara"
+  ],
+  "stdout": "",
+  "code": 2
+ },
+ {
+  "args": [
+   "ek",
+   "Ankara",
+   "bilinmezek"
+  ],
+  "stdout": "",
+  "code": 2
+ },
+ {
+  "args": [
+   "isle"
+  ],
+  "stdout": "",
+  "code": 2
+ },
+ {
+  "args": [
+   "isle",
+   "a.csv",
+   "-c",
+   "x"
+  ],
+  "stdout": "",
+  "code": 2
+ },
+ {
+  "args": [
+   "isle",
+   "a.csv",
+   "--op",
+   "kok"
+  ],
+  "stdout": "",
+  "code": 2
+ }
+]
