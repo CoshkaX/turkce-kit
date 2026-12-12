@@ -1,4 +1,10 @@
 # turkce-kit
+![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=flat&logo=python&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-Node_18+-3178C6?style=flat&logo=typescript&logoColor=white)
+![PyPI](https://img.shields.io/pypi/v/turkce-kit?style=flat&logo=pypi&logoColor=white)
+![npm](https://img.shields.io/npm/v/turkce-kit?style=flat&logo=npm)
+![License](https://img.shields.io/github/license/CoshkaX/turkce-kit?style=flat)
+![Tests](https://github.com/CoshkaX/turkce-kit/actions/workflows/test.yml/badge.svg)
 
 Türkçe metin araçları: **Türkçe karakter düzeltme, kişisel veri maskeleme (KVKK), kök bulma, eklere ayırma, ek ekleme, heceleme**, Türkçeye uygun harf dönüşümü ve sıralama, sayıyı/tutarı yazıya çevirme, TCKN/VKN/IBAN/plaka/telefon doğrulama. **Python ve TypeScript için aynı API**, milyonlarca satırlık CSV/JSONL dosyaları için komut satırı aracı.
 
