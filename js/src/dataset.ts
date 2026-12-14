@@ -6,7 +6,8 @@
  *
  * Dosya akış (stream) olarak okunur, bellekte tutulmaz. Çıktı Python sürümüyle birebir aynıdır.
  */
-import { createReadStream, createWriteStream } from "node:fs";
+import { createReadStream, createWriteStream, existsSync, renameSync, statSync, unlinkSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { createGunzip, createGzip } from "node:zlib";
 import type { Readable, Writable } from "node:stream";
 import { TextDecoder } from "node:util";
@@ -371,7 +372,8 @@ class Progress {
 /**
  * Bir dosyadaki sütunlara işlemleri uygular ve sonucu yeni dosyaya yazar.
  * Biçim uzantıdan anlaşılır (`.csv`, `.tsv`, `.jsonl`, `.gz` sıkıştırma dahil).
- * İşlenemeyen hücreler (ör. geçersiz tutar) boş bırakılır ve `errors` içinde sayılır.
+ * İşlenemeyen hücreler (ör. geçersiz tutar) boş bırakılır ve `errors` içinde sayılır; `inPlace` ile
+ * olduğu gibi kalır.
  */
 export async function processFile(inputPath: string, outputPath: string, options: ProcessOptions): Promise<{ rows: number; errors: number }> {
   const p = plan(options);
@@ -380,9 +382,25 @@ export async function processFile(inputPath: string, outputPath: string, options
   if (inFmt !== outFmt && !(inFmt !== "jsonl" && outFmt !== "jsonl")) {
     throw new RangeError("Girdi ve çıktı aynı türde olmalı (CSV/TSV veya JSONL).");
   }
+  if (inputPath !== "-" && outputPath !== "-" && existsSync(outputPath)) {
+    const a = statSync(inputPath);
+    const b = statSync(outputPath);
+    if (a.dev === b.dev && a.ino === b.ino) {
+      throw new RangeError("Çıktı dosyası girdi dosyasıyla aynı olamaz (girdi silinirdi). Başka bir -o adı verin.");
+    }
+  }
   const progress = new Progress(options.quiet ?? true);
   const errors = { n: 0 };
-  const out = openOut(outputPath);
+  // Önce geçici dosyaya yazılır, bitince adı değiştirilir: hata olursa yarım dosya kalmaz,
+  // aynı adlı eski bir çıktı da bozulmaz.
+  let work = outputPath;
+  if (outputPath !== "-") {
+    const base = basename(outputPath);
+    const dot = base.indexOf(".");
+    work = join(dirname(outputPath), `.${base}.${process.pid}.yarim${dot >= 0 ? base.slice(dot) : ""}`);
+  }
+  const out = openOut(work);
+  let ok = false;
   let rows = 0;
   const limit = options.limit ?? Infinity;
   const chunks = decodeStream(openIn(inputPath), options.encoding);
@@ -431,18 +449,24 @@ export async function processFile(inputPath: string, outputPath: string, options
         const extra: string[] = [];
         p.targets.forEach((t, k) => {
           const ci = idx[k]!;
-          const res = csvCell(apply(t.fn, ci < row.length ? row[ci] : "", errors));
+          const res = apply(t.fn, ci < row.length ? row[ci] : "", errors);
           if (p.inPlace) {
-            if (ci < next.length) next[ci] = res;
-          } else extra.push(res);
+            // İşlenemeyen hücre (ör. geçersiz tutar) yerinde değiştirmede silinmez, olduğu gibi kalır.
+            if (ci < next.length && res !== null) next[ci] = csvCell(res);
+          } else extra.push(csvCell(res));
         });
         await write(out.stream, csvLine([...next, ...extra], outDelim));
         rows++;
         if (rows % 2000 === 0) progress.add(2000);
       }
     }
+    ok = true;
   } finally {
     await out.end();
+    if (work !== "-") {
+      if (ok) renameSync(work, outputPath);
+      else if (existsSync(work)) unlinkSync(work);
+    }
   }
   progress.done();
   return { rows, errors: errors.n };
@@ -510,10 +534,21 @@ function rebuild(text: string, results: [string, unknown][]): string {
 function processJsonLine(line: string, p: ReturnType<typeof plan>, errors: { n: number }): string | null {
   const stripped = line.trim();
   if (!stripped) return null;
-  const obj = JSON.parse(stripped) as unknown;
+  let obj: unknown;
+  try {
+    obj = JSON.parse(stripped);
+  } catch {
+    throw new RangeError(`Geçersiz JSON satırı: ${JSON.stringify(stripped.slice(0, 60))}`);
+  }
   if (obj === null || typeof obj !== "object" || Array.isArray(obj)) throw new RangeError("JSONL satırları nesne ({...}) olmalı");
   const rec = obj as Record<string, unknown>;
-  const results = p.targets.map((t): [string, unknown] => [t.target, apply(t.fn, own(rec, t.column) ? rec[t.column] : null, errors)]);
+  const results: [string, unknown][] = [];
+  for (const t of p.targets) {
+    const res = apply(t.fn, own(rec, t.column) ? rec[t.column] : null, errors);
+    if (p.inPlace && res === null) continue; // olmayan, boş ya da işlenemeyen alan olduğu gibi kalır
+    results.push([t.target, res]);
+  }
+  if (p.inPlace && !results.length) return stripped;
   if (!p.inPlace && stripped.endsWith("}") && !results.some(([t]) => own(rec, t))) {
     // Orijinal satırı bozmadan yeni alanları sona ekle (sayı biçimleri vb. korunur)
     const body = stripped.slice(0, -1).trimEnd();

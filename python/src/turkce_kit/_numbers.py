@@ -73,10 +73,41 @@ _MAX_AMOUNT_CHARS = 64
 _GROUPED = re.compile(r"^[0-9]{1,3}(\.[0-9]{3})+$|^[0-9]{1,3}(,[0-9]{3})+$")
 
 
-def _parse_amount(text: str) -> Decimal:
+# Tutarın başında ya da sonunda yazılabilen para birimi işaretleri: "100 TL", "₺1.250,50", "$5"
+_MARKERS = {
+    "TRY": ("₺", "TL", "TRY", "LİRA", "LIRA"),
+    "USD": ("$", "USD", "DOLAR"),
+    "EUR": ("€", "EUR", "AVRO", "EURO"),
+    "GBP": ("£", "GBP", "STERLİN", "STERLIN"),
+}
+_MARKER_RE = re.compile(
+    r"^\s*(" + "|".join(re.escape(m) for ms in _MARKERS.values() for m in sorted(ms, key=len, reverse=True)) + r")?\s*"
+    r"(.*?)\s*(" + "|".join(re.escape(m) for ms in _MARKERS.values() for m in sorted(ms, key=len, reverse=True)) + r")?\s*$",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def _strip_marker(text: str, currency: str) -> str:
+    m = _MARKER_RE.match(text)
+    if not m:
+        return text
+    for mark in (m.group(1), m.group(3)):
+        if mark:
+            code = next(c for c, ms in _MARKERS.items() if mark.upper() in ms or upper_tr(mark) in ms)
+            if code != currency:
+                raise ValueError(f"Tutardaki para birimi ({code}) istenen para birimiyle ({currency}) uyuşmuyor: {text!r}")
+    return m.group(2)
+
+
+def upper_tr(s: str) -> str:
+    return s.replace("i", "İ").replace("ı", "I").upper()
+
+
+def _parse_amount(text: str, currency: str = "TRY") -> Decimal:
     if len(text) > _MAX_AMOUNT_CHARS:
         raise ValueError("Tutar metni çok uzun")
-    s = text.strip().replace(" ", "")
+    s = _strip_marker(text, currency)
+    s = s.strip().replace(" ", "").replace("\u00a0", "").replace("\u202f", "")
     sign = ""
     if s[:1] in "+-" and s:
         sign, s = s[0], s[1:]
@@ -114,7 +145,8 @@ def amount_to_words(amount: Union[str, int, float, Decimal], currency: str = "TR
     ``"123,45" -> "yüz yirmi üç lira kırk beş kuruş"``
 
     - Metin girdide hem ``1.234,56`` (Türkçe) hem ``1,234.56`` biçimi anlaşılır.
-      Tek ayraç varsa ondalık ayracı sayılır.
+      Tek ayraç varsa ondalık ayracı sayılır (``"1.000"`` = bir lira; bin için ``"1.000,00"`` yazın).
+    - Başta ya da sonda para birimi yazılabilir: ``"100 TL"``, ``"₺1.250,50"``, ``"$5"`` (USD ile).
     - Kuruşlar 2 basamağa yarım yukarı yuvarlanır.
     - Kesin sonuç için ``float`` yerine metin ya da ``Decimal`` verin.
     """
@@ -126,7 +158,9 @@ def amount_to_words(amount: Union[str, int, float, Decimal], currency: str = "TR
     if isinstance(amount, bool):
         raise TypeError("Geçersiz tutar türü")
     if isinstance(amount, str):
-        value = _parse_amount(amount)
+        value = _parse_amount(amount, currency.upper())
+    elif isinstance(amount, float) and (amount != amount or amount in (float("inf"), float("-inf"))):
+        raise ValueError(f"Geçersiz tutar: {amount!r}")
     elif isinstance(amount, (int, float)):
         value = Decimal(repr(amount)) if isinstance(amount, float) else Decimal(amount)
     elif isinstance(amount, Decimal):

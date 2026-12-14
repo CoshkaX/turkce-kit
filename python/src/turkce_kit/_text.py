@@ -20,7 +20,7 @@ _TR_ASCII = str.maketrans(
         "û": "u", "Û": "U",
     }
 )
-_APOSTROPHES = re.compile(r"['’ʼ]")
+_APOSTROPHES = re.compile(r"['’‘ʼ]")
 _NON_ALNUM = re.compile(r"[^a-z0-9]+")
 
 

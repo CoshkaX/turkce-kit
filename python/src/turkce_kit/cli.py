@@ -236,12 +236,21 @@ def _read_text(args: List[str]) -> List[str]:
     if files:
         lines: List[str] = []
         for f in files:
-            with open(f, encoding="utf-8-sig") as fh:
-                lines += fh.read().splitlines()
+            with open(f, "rb") as fh:
+                lines += _decode(fh.read()).splitlines()
         return lines + ([" ".join(words)] if words else [])
     if words:
         return [" ".join(words)]
-    return sys.stdin.read().splitlines() or [""]
+    data = sys.stdin.buffer.read() if hasattr(sys.stdin, "buffer") else sys.stdin.read()
+    return (_decode(data) if isinstance(data, bytes) else data).splitlines() or [""]
+
+
+def _decode(data: bytes) -> str:
+    """UTF-8 (BOM'lu ya da BOM'suz); olmazsa Windows-1254 (eski Türkçe Windows dosyaları)."""
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return data.decode("cp1254", errors="replace")
 
 
 def _cmd_op(spec: str, args: List[str]) -> int:

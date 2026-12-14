@@ -559,8 +559,12 @@ def _proper_root(name: str) -> str:
     return name
 
 
+# Kesme işareti olarak yazılan karakterler: ' ’ ‘ ʼ
+_APOSTROPHES = "'’‘ʼ"
+
+
 def _proper_split(word: str) -> int:
-    for sep in ("'", "’"):
+    for sep in _APOSTROPHES:
         k = word.find(sep)
         if k > 0:
             return k
@@ -727,7 +731,8 @@ def add_suffix(word: str, *suffixes: str) -> str:
     Türkçe adlar da kabul edilir: ``"yönelme"``, ``"belirtme"``, ``"bulunma"``...
 
     Özel adlar (büyük harfle başlayan), kısaltmalar ve sayılar kesme işaretiyle
-    ayrılır: ``"Ahmet'e"``, ``"THY'ye"``, ``"NATO'ya"``, ``"5'e"``.
+    ayrılır: ``"Ahmet'e"``, ``"THY'ye"``, ``"NATO'ya"``, ``"5'e"``. Tamamı büyük harfle yazılmış
+    kelimelerde ek de büyük harfle yazılır: ``"KİTAP" -> "KİTABA"``, ``"ANKARA" -> "ANKARA'YA"``.
     """
     if not word or not suffixes:
         return word
@@ -738,6 +743,13 @@ def add_suffix(word: str, *suffixes: str) -> str:
             raise ValueError(f"Bilinmeyen ek: {s!r}. Desteklenenler: {', '.join(SUFFIXES)}")
         names.append(key)
 
+    caps = _all_caps_kind(word)
+    if caps == "common":
+        # Büyük harfle yazılmış cins isim: "KİTAP" -> "KİTAPLAR" (kesme işareti yok)
+        return upper(add_suffix(lower(word), *names))
+    if caps == "proper":
+        # Büyük harfle yazılmış özel ad: "ANKARA" -> "ANKARA'YA" (ek de büyük harfle)
+        return upper(add_suffix(word[:1] + lower(word[1:]), *names))
     if _NUMBER.match(word) or word[:1] != lower(word[:1]):
         ctx, out, after_p3 = _spoken(word), "", False
         for name in names:
@@ -746,14 +758,62 @@ def add_suffix(word: str, *suffixes: str) -> str:
         return word + "'" + out
 
     low = lower(word)
-    entry: Optional[Entry] = None
     if low in ("ben", "sen") and names[0] == "dative":
-        text = low[0] + "ana"
-        names = names[1:]
-    else:
-        entries = _by_lemma().get(low, [])
-        entry = next((e for e in entries if e.pos in "NAPM" and "p" not in e.flags), None)
-        text = entry.stem if entry and "c" not in entry.flags else low
+        return _attach(low[0] + "ana", low, None, names[1:])
+    entries = [e for e in _by_lemma().get(low, []) if e.pos in "NAPM" and "p" not in e.flags]
+    if not entries:
+        return _attach(low, low, None, names)
+    return _attach(_stem_of(entries[_main_entry(low, entries)], low), low, entries[_main_entry(low, entries)], names)
+
+
+def _stem_of(e: Entry, low: str) -> str:
+    return e.stem if "c" not in e.flags else low
+
+
+@lru_cache(maxsize=20_000)
+def _main_entry_cached(low: str) -> int:
+    entries = [e for e in _by_lemma().get(low, []) if e.pos in "NAPM" and "p" not in e.flags]
+    probes = [_attach(_stem_of(e, low), low, e, ["accusative"]) for e in entries]
+    if len(set(probes)) < 2:
+        return 0
+    # Eş yazımlı kökler (hal: hali / halli / halı): belirtme hâli metinde en sık geçen ve kökü
+    # bu kelime olarak çözümlenen kayıt seçilir; hiçbiri bilinmiyorsa sözlükteki ilk kayıt.
+    forms = _forms()
+
+    def score(out: str) -> int:
+        found = _analyze_lower(out, False) if out in forms else []
+        return forms[out] if found and found[0].lemma == low else 10**9
+
+    return min(range(len(probes)), key=lambda i: (score(probes[i]), i))
+
+
+def _main_entry(low: str, entries: List[Entry]) -> int:
+    return _main_entry_cached(low) if len(entries) > 1 else 0
+
+
+# Sözlükte küçük harfle de geçen kısaltmalar (Zemberek kısaltma listesinden): bunlar kesme işareti alır.
+_ACRONYMS = {"NATO", "KOBİ", "GSMH"}
+
+
+def _all_caps_kind(word: str) -> Optional[str]:
+    """Tamamı büyük harfle yazılmış kelime: sözlükteki cins isim ("common"), özel ad ("proper")
+    ya da kısaltma / bilinmeyen (None: "THY'ye" gibi küçük harfli ek alır).
+
+    4 harften kısa yazımlar kısaltma sayılır (AB, PTT); "ab" gibi bir sözcükle karışmasın diye.
+    """
+    if len(word) < 4 or not word.isalpha() or word != upper(word) or word in _ACRONYMS:
+        return None
+    entries = _by_lemma().get(lower(word), [])
+    if any("p" in e.flags and e.rank for e in entries):
+        return "proper"
+    if any(e.pos in "NAPM" and "p" not in e.flags for e in entries):
+        return "common"
+    if any("p" in e.flags for e in entries):
+        return "proper"
+    return None
+
+
+def _attach(text: str, low: str, entry: Optional[Entry], names: List[str]) -> str:
     flags = entry.flags if entry else ""
     inverse = "h" in flags
     after_p3 = False
@@ -834,7 +894,7 @@ def _scan(text: str, out: List[Tuple[str, str]]) -> None:
                     i += 1
                     while i < n and "0" <= text[i] <= "9":
                         i += 1
-            if i + 1 < n and text[i] in "'’" and _is_letter(text[i + 1]):
+            if i + 1 < n and text[i] in _APOSTROPHES and _is_letter(text[i + 1]):
                 i += 1
                 while i < n and _is_letter(text[i]):
                     i += 1
@@ -1088,7 +1148,7 @@ def _word_spans(text: str) -> List[Tuple[int, int]]:
             start = i
             while i < n and _is_letter(text[i]):
                 i += 1
-            if i + 1 < n and text[i] in "'’" and _is_letter(text[i + 1]):
+            if i + 1 < n and text[i] in _APOSTROPHES and _is_letter(text[i + 1]):
                 i += 1
                 while i < n and _is_letter(text[i]):
                     i += 1
@@ -1100,7 +1160,7 @@ def _word_spans(text: str) -> List[Tuple[int, int]]:
                 i += 1
                 while i < n and "0" <= text[i] <= "9":
                     i += 1
-            if i + 1 < n and text[i] in "'’" and _is_letter(text[i + 1]):
+            if i + 1 < n and text[i] in _APOSTROPHES and _is_letter(text[i + 1]):
                 i += 1
                 while i < n and _is_letter(text[i]):
                     i += 1

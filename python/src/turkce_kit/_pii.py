@@ -40,7 +40,7 @@ _PATTERNS = {
 
 
 _NOT_PLATE = {"TL", "YTL", "TRY", "USD", "EUR", "GBP", "KG", "GR", "MG", "CM", "MM", "KM", "MT", "LT", "ML", "CC",
-              "KB", "MB", "GB", "TB", "HZ", "KW", "W", "V", "A", "AM", "PM", "DK", "SN", "SA", "AY", "YIL", "GUN", "M"}
+              "KB", "MB", "GB", "TB", "HZ", "KW", "W", "AM", "PM", "DK", "SN", "SA", "AY", "YIL", "GUN"}
 
 
 def _luhn(digits: str) -> bool:

@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { ALIASES, OPS, formatCount, getOp, processFile, splitSpec } from "./dataset.js";
 import { SUFFIXES, addSuffix } from "./morph.js";
 
-const VERSION = "0.2.1";
+const VERSION = "0.2.2";
 
 const HELP = "kullanım: turkce-kit KOMUT [METİN...]\n\nTürkçe metin araçları. Her komutun Türkçe adı da çalışır (parantez içinde);\nTürkçe karakter yazmak gerekmez: duzelt = düzelt, kok = kök.\n\nMetin komutları (metin verilmezse satır satır girdi okunur, -d DOSYA ile dosyadan):\n  deascii (duzelt)     Türkçe karakterleri düzeltir: cok guzel -> çok güzel\n  lemma (kok)          kelimeleri köklerine indirir: kitaplarımızı -> kitap\n  segment (ekler)      kelimeleri kök ve eklerine ayırır: ev+ler+imiz+de\n  mask (kvkk)          kişisel verileri maskeler: TCKN, IBAN, telefon, e-posta...\n  syllables (hece)     hecelere ayırır: ki-tap-lar\n  suffix (ek)          kelimeye ek ekler: turkce-kit ek Ankara yonelme -> Ankara'ya\n  ...ve diğer bütün işlemler: yaziya, tutar, tc, vergi, iban, telefon, plaka,\n     kucuk, buyuk, baslik, ascii, slug (liste: turkce-kit islemler)\n\nDosya komutları (CSV, TSV, JSONL, Parquet; .gz de olur):\n  process (isle) DOSYA -c SÜTUN --op İŞLEM [-o ÇIKTI]\n                       çıktı verilmezse DOSYA_islenmis.csv gibi yanına yazılır\n  ops (islemler)       --op ile kullanılabilecek işlemleri listeler\n\nDiğer:\n  help (yardim)        bu yardımı gösterir; turkce-kit isle --help: dosya seçenekleri\n  --version (surum)    sürümü gösterir\n\nÖrnekler:\n  turkce-kit duzelt \"Cok guzel bir gun gecirdik\"\n  turkce-kit kok \"Kitaplarımızı okuyamadık\"\n  turkce-kit yaziya 1234\n  turkce-kit tc 10000000146\n  turkce-kit isle yorumlar.csv -c yorum --op duzelt,kvkk\n  turkce-kit isle musteriler.csv -c ad --op ek:yonelme -c tc --op tc\n\nKomut bulunamıyorsa (Windows): python -m turkce_kit KOMUT ...\n";
 
@@ -144,9 +144,18 @@ function opsCommand(): number {
 const cell = (v: string | boolean | null): string => (v === null ? "" : v === true ? "true" : v === false ? "false" : v);
 
 async function readStdin(): Promise<string> {
-  let s = "";
-  for await (const chunk of process.stdin) s += chunk;
-  return s;
+  const parts: Buffer[] = [];
+  for await (const chunk of process.stdin) parts.push(typeof chunk === "string" ? Buffer.from(chunk) : (chunk as Buffer));
+  return decode(Buffer.concat(parts));
+}
+
+/** UTF-8 (BOM'lu ya da BOM'suz); olmazsa Windows-1254 (eski Türkçe Windows dosyaları). */
+function decode(data: Uint8Array): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(data);
+  } catch {
+    return new TextDecoder("windows-1254").decode(data);
+  }
 }
 
 /** Python str.splitlines() ile aynı satır bölme (sondaki boş satır sayılmaz). */
@@ -169,7 +178,7 @@ async function readText(args: string[]): Promise<string[]> {
   }
   if (files.length) {
     const lines: string[] = [];
-    for (const f of files) lines.push(...splitLines(readFileSync(f, "utf8").replace(/^﻿/, "")));
+    for (const f of files) lines.push(...splitLines(decode(readFileSync(f))));
     return words.length ? [...lines, words.join(" ")] : lines;
   }
   if (words.length) return [words.join(" ")];

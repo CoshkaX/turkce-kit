@@ -23,7 +23,7 @@ export function toAscii(text: string): string {
 
 /** URL dostu kısa ad üretir. `"İstanbul'da Çok Güzel!" -> "istanbulda-cok-guzel"` */
 export function slugify(text: string, separator = "-"): string {
-  let s = toAscii(lower(text.replace(/['’ʼ]/g, "")));
+  let s = toAscii(lower(text.replace(/['’‘ʼ]/g, "")));
   s = s.normalize("NFKD").replace(/\p{M}/gu, "");
   s = s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   return s ? s.split(/\s+/).join(separator) : "";

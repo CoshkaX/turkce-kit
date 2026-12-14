@@ -1,4 +1,10 @@
 # turkce-kit
+![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=flat&logo=python&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-Node_18+-3178C6?style=flat&logo=typescript&logoColor=white)
+![PyPI](https://img.shields.io/pypi/v/turkce-kit?style=flat&logo=pypi&logoColor=white)
+![npm](https://img.shields.io/npm/v/turkce-kit?style=flat&logo=npm)
+![License](https://img.shields.io/github/license/CoshkaX/turkce-kit?style=flat)
+![Tests](https://github.com/CoshkaX/turkce-kit/actions/workflows/test.yml/badge.svg)
 
 Türkçe metin araçları: **Türkçe karakter düzeltme, kişisel veri maskeleme (KVKK), kök bulma, eklere ayırma, ek ekleme, heceleme**, Türkçeye uygun harf dönüşümü ve sıralama, sayıyı/tutarı yazıya çevirme, TCKN/VKN/IBAN/plaka/telefon doğrulama. **Python ve TypeScript için aynı API**, milyonlarca satırlık CSV/JSONL dosyaları için komut satırı aracı.
 
@@ -84,14 +90,15 @@ turkce isle --help                                     # bütün seçenekler
 | `syllables` (`hece`) | Heceler: "kitaplarımız" → "ki-tap-la-rı-mız" |
 | `lower`, `upper`, `title` | Türkçeye uygun harf dönüşümü |
 | `ascii`, `slug` | "Çağrı" → "Cagri", "Kâğıt Fiyatları" → "kagit-fiyatlari" |
-| `number_words`, `amount_words[:USD]` | "1234" → "bin iki yüz otuz dört", "123,45" → "yüz yirmi üç lira kırk beş kuruş" |
+| `number_words`, `amount_words[:USD]` | "1234" → "bin iki yüz otuz dört", "123,45" → "yüz yirmi üç lira kırk beş kuruş", "₺1.250 TL" gibi para birimi işaretleri de anlaşılır |
 | `tckn`, `vkn` | Geçerli mi: `true` / `false` |
 | `iban`, `phone`, `plate` | Biçimlendirir, geçersizse boş bırakır |
 
 - **Biçim:** Uzantıdan anlaşılır (`.csv`, `.tsv`, `.jsonl`, `.parquet`, sonuna `.gz` eklenebilir).
 - **CSV:** Kodlama (UTF-8 ya da Türkçe Windows/Excel'in Windows-1254'ü) ve ayraç (`,` `;` sekme `|`) otomatik bulunur. Çıktıyı Excel'de açacaksanız `--bom` ekleyin.
 - **JSONL:** Satırın geri kalanına dokunulmaz; büyük sayılar ve `1.0` gibi değerler bozulmaz.
-- **Hatalı hücreler:** İşlenemeyen hücreler (ör. geçersiz tutar) boş bırakılır, sayısı sonda raporlanır.
+- **Hatalı hücreler:** İşlenemeyen hücreler (ör. geçersiz tutar) boş bırakılır, sayısı sonda raporlanır. `--in-place` ile bu hücreler olduğu gibi kalır, veri silinmez.
+- **Güvenli yazma:** Çıktı önce geçici dosyaya yazılır; hata olursa yarım dosya kalmaz. Girdi dosyasının üzerine yazılmaz.
 - **Hız:** 1 milyon cümlelik CSV'de kök bulma, Python'da tek çekirdekle yaklaşık 50 saniye sürer. `--workers N` ile çekirdek sayısına göre hızlanır. Node sürümü tek çekirdekle Python'dan yaklaşık 2–3 kat hızlıdır.
 
 ### Python'dan, pandas ve Hugging Face ile

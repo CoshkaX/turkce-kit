@@ -20,7 +20,7 @@ __all__ = ["syllables", "hyphenate"]
 
 _VOWELS = set("aeıioöuüâîû")
 _ONSETS = {"tr", "pr", "kr", "br", "dr", "gr", "fr", "pl", "bl", "kl", "fl", "gl"}
-_APOSTROPHES = "'’"
+_APOSTROPHES = "'’‘ʼ"
 
 
 def syllables(word: str) -> List[str]:

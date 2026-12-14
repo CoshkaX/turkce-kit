@@ -34,7 +34,7 @@ from ._validators import (
     normalize_plate,
 )
 
-__version__ = "0.2.1"
+__version__ = "0.2.2"
 
 __all__ = [
     "lower",

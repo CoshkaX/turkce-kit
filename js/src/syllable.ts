@@ -15,7 +15,7 @@ import { wordSpanList } from "./morph.js";
 
 const VOWELS = new Set(Array.from("aeıioöuüâîû"));
 const ONSETS = new Set(["tr", "pr", "kr", "br", "dr", "gr", "fr", "pl", "bl", "kl", "fl", "gl"]);
-const APOSTROPHES = new Set(["'", "’"]);
+const APOSTROPHES = new Set(["'", "’", "‘", "ʼ"]);
 
 /**
  * Kelimeyi hecelerine ayırır. `"kitaplarımız" -> ["ki", "tap", "la", "rı", "mız"]`

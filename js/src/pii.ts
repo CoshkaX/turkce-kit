@@ -34,7 +34,7 @@ const PATTERNS: Record<string, RegExp> = {
 
 // "12 TL 500", "5 KG 250" gibi birim/para birimi içeren ifadeler plaka sayılmaz
 const NOT_PLATE = new Set(["TL", "YTL", "TRY", "USD", "EUR", "GBP", "KG", "GR", "MG", "CM", "MM", "KM", "MT", "LT", "ML", "CC",
-  "KB", "MB", "GB", "TB", "HZ", "KW", "W", "V", "A", "AM", "PM", "DK", "SN", "SA", "AY", "YIL", "GUN", "M"]);
+  "KB", "MB", "GB", "TB", "HZ", "KW", "W", "AM", "PM", "DK", "SN", "SA", "AY", "YIL", "GUN"]);
 
 function luhn(digits: string): boolean {
   let total = 0;

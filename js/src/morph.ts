@@ -544,8 +544,11 @@ function properRoot(name: string): string {
   return name;
 }
 
+// Kesme işareti olarak yazılan karakterler: ' ’ ‘ ʼ
+const APOSTROPHES = ["'", "’", "‘", "ʼ"];
+
 function properSplit(word: string): number {
-  for (const sep of ["'", "’"]) {
+  for (const sep of APOSTROPHES) {
     const k = word.indexOf(sep);
     if (k > 0) return k;
   }
@@ -716,7 +719,8 @@ function spoken(word: string): string {
  * Türkçe adlar da kabul edilir: `"yönelme"`, `"belirtme"`, `"bulunma"`...
  *
  * Özel adlar (büyük harfle başlayan), kısaltmalar ve sayılar kesme işaretiyle ayrılır:
- * `"Ahmet'e"`, `"THY'ye"`, `"NATO'ya"`, `"5'e"`.
+ * `"Ahmet'e"`, `"THY'ye"`, `"NATO'ya"`, `"5'e"`. Tamamı büyük harfle yazılmış kelimelerde ek de büyük
+ * harfle yazılır: `"KİTAP" -> "KİTABA"`, `"ANKARA" -> "ANKARA'YA"`.
  */
 export function addSuffix(word: string, ...suffixes: string[]): string {
   if (!word || suffixes.length === 0) return word;
@@ -728,6 +732,14 @@ export function addSuffix(word: string, ...suffixes: string[]): string {
     return key;
   });
 
+  const caps = allCapsKind(word);
+  // Büyük harfle yazılmış cins isim: "KİTAP" -> "KİTAPLAR" (kesme işareti yok)
+  if (caps === "common") return upper(addSuffix(lower(word), ...names));
+  // Büyük harfle yazılmış özel ad: "ANKARA" -> "ANKARA'YA" (ek de büyük harfle)
+  if (caps === "proper") {
+    const cs = Array.from(word);
+    return upper(addSuffix(cs[0]! + lower(cs.slice(1).join("")), ...names));
+  }
   if (NUMBER.test(word) || isCapitalized(word)) {
     const ctx = spoken(word);
     let out = "";
@@ -740,16 +752,67 @@ export function addSuffix(word: string, ...suffixes: string[]): string {
   }
 
   const low = lower(word);
-  let entry: Entry | null = null;
-  let text: string;
-  if ((low === "ben" || low === "sen") && names[0] === "dative") {
-    text = low[0] + "ana";
-    names = names.slice(1);
-  } else {
-    const entries = byLemma().get(low) ?? [];
-    entry = entries.find((e) => "NAPM".includes(e.pos) && !e.flags.includes("p")) ?? null;
-    text = entry && !entry.flags.includes("c") ? entry.stem : low;
+  if ((low === "ben" || low === "sen") && names[0] === "dative") return attach(low[0] + "ana", low, null, names.slice(1));
+  const entries = (byLemma().get(low) ?? []).filter((e) => "NAPM".includes(e.pos) && !e.flags.includes("p"));
+  if (!entries.length) return attach(low, low, null, names);
+  const main = entries[entries.length > 1 ? mainEntry(low) : 0]!;
+  return attach(stemOf(main, low), low, main, names);
+}
+
+// Sözlükte küçük harfle de geçen kısaltmalar (Zemberek kısaltma listesinden): bunlar kesme işareti alır.
+const ACRONYMS = new Set(["NATO", "KOBİ", "GSMH"]);
+
+/**
+ * Tamamı büyük harfle yazılmış kelime: sözlükteki cins isim ("common"), özel ad ("proper") ya da
+ * kısaltma / bilinmeyen (null: "THY'ye" gibi küçük harfli ek alır). 4 harften kısa yazımlar kısaltma sayılır.
+ */
+function allCapsKind(word: string): "common" | "proper" | null {
+  if (Array.from(word).length < 4 || !/^\p{L}+$/u.test(word) || word !== upper(word) || ACRONYMS.has(word)) return null;
+  const entries = byLemma().get(lower(word)) ?? [];
+  if (entries.some((e) => e.flags.includes("p") && e.rank)) return "proper";
+  if (entries.some((e) => "NAPM".includes(e.pos) && !e.flags.includes("p"))) return "common";
+  if (entries.some((e) => e.flags.includes("p"))) return "proper";
+  return null;
+}
+
+const stemOf = (e: Entry, low: string): string => (e.flags.includes("c") ? low : e.stem);
+
+const MAIN_ENTRY_CACHE = new Map<string, number>();
+
+/**
+ * Eş yazımlı kökler (hal: hali / halli / halı): belirtme hâli metinde en sık geçen ve kökü bu kelime
+ * olarak çözümlenen kayıt seçilir; hiçbiri bilinmiyorsa sözlükteki ilk kayıt.
+ */
+function mainEntry(low: string): number {
+  const hit = MAIN_ENTRY_CACHE.get(low);
+  if (hit !== undefined) return hit;
+  const entries = (byLemma().get(low) ?? []).filter((e) => "NAPM".includes(e.pos) && !e.flags.includes("p"));
+  const probes = entries.map((e) => attach(stemOf(e, low), low, e, ["accusative"]));
+  let best = 0;
+  if (new Set(probes).size > 1) {
+    const f = forms();
+    const score = (out: string): number => {
+      const r = f.get(out);
+      if (r === undefined) return 10 ** 9;
+      const found = analyzeLower(out, false);
+      return found.length && found[0]!.lemma === low ? r : 10 ** 9;
+    };
+    let bestScore = score(probes[0]!);
+    probes.forEach((p, i) => {
+      const sc = score(p);
+      if (sc < bestScore) {
+        best = i;
+        bestScore = sc;
+      }
+    });
   }
+  if (MAIN_ENTRY_CACHE.size > 20000) MAIN_ENTRY_CACHE.clear();
+  MAIN_ENTRY_CACHE.set(low, best);
+  return best;
+}
+
+function attach(start: string, low: string, entry: Entry | null, names: string[]): string {
+  let text = start;
   const flags = entry ? entry.flags : "";
   let inverse = flags.includes("h");
   let afterP3 = false;
@@ -816,7 +879,7 @@ export function tokenize(text: string): [TokenKind, string][] {
           while (i < n && isDigit(ch[i])) i++;
         }
       }
-      if (i + 1 < n && (ch[i] === "'" || ch[i] === "’") && isLetter(ch[i + 1])) {
+      if (i + 1 < n && APOSTROPHES.includes(ch[i]!) && isLetter(ch[i + 1])) {
         i++;
         while (i < n && isLetter(ch[i])) i++;
       }
@@ -1081,7 +1144,7 @@ export function wordSpanList(ch: string[]): [number, number][] {
     if (isLetter(c)) {
       const start = i;
       while (i < n && isLetter(ch[i])) i++;
-      if (i + 1 < n && (ch[i] === "'" || ch[i] === "’") && isLetter(ch[i + 1])) {
+      if (i + 1 < n && APOSTROPHES.includes(ch[i]!) && isLetter(ch[i + 1])) {
         i++;
         while (i < n && isLetter(ch[i])) i++;
       }
@@ -1092,7 +1155,7 @@ export function wordSpanList(ch: string[]): [number, number][] {
         i++;
         while (i < n && isDigit(ch[i])) i++;
       }
-      if (i + 1 < n && (ch[i] === "'" || ch[i] === "’") && isLetter(ch[i + 1])) {
+      if (i + 1 < n && APOSTROPHES.includes(ch[i]!) && isLetter(ch[i + 1])) {
         i++;
         while (i < n && isLetter(ch[i])) i++;
       }

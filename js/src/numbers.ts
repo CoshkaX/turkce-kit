@@ -77,9 +77,34 @@ function invalid(text: unknown): never {
 // Desteklenen en büyük tutar 21 basamaklı; çok uzun girdiler baştan reddedilir.
 const MAX_AMOUNT_CHARS = 64;
 
-function parseAmountString(text: string): ParsedAmount {
+// Tutarın başında ya da sonunda yazılabilen para birimi işaretleri: "100 TL", "₺1.250,50", "$5"
+const MARKERS: Record<string, string[]> = {
+  TRY: ["₺", "TL", "TRY", "LİRA", "LIRA"],
+  USD: ["$", "USD", "DOLAR"],
+  EUR: ["€", "EUR", "AVRO", "EURO"],
+  GBP: ["£", "GBP", "STERLİN", "STERLIN"],
+};
+const escapeRe = (m: string) => m.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const MARKER_ALT = Object.values(MARKERS).flatMap((ms) => [...ms].sort((a, b) => b.length - a.length)).map(escapeRe).join("|");
+const MARKER_RE = new RegExp(`^\\s*(${MARKER_ALT})?\\s*([\\s\\S]*?)\\s*(${MARKER_ALT})?\\s*$`, "i");
+const upperTr = (s: string) => s.replace(/i/g, "İ").replace(/ı/g, "I").toUpperCase();
+
+function stripMarker(text: string, currency: string): string {
+  const m = MARKER_RE.exec(text);
+  if (!m) return text;
+  for (const mark of [m[1], m[3]]) {
+    if (!mark) continue;
+    const code = Object.keys(MARKERS).find((c) => MARKERS[c]!.includes(mark.toUpperCase()) || MARKERS[c]!.includes(upperTr(mark)))!;
+    if (code !== currency) {
+      throw new RangeError(`Tutardaki para birimi (${code}) istenen para birimiyle (${currency}) uyuşmuyor: ${JSON.stringify(text)}`);
+    }
+  }
+  return m[2]!;
+}
+
+function parseAmountString(text: string, currency = "TRY"): ParsedAmount {
   if (text.length > MAX_AMOUNT_CHARS) throw new RangeError("Tutar metni çok uzun");
-  let s = text.trim().replace(/ /g, "");
+  let s = stripMarker(text, currency).trim().replace(/[ \u00a0\u202f]/g, "");
   let negative = false;
   if (s && "+-".includes(s[0]!)) {
     negative = s[0] === "-";
@@ -131,7 +156,8 @@ function parseAmountNumber(value: number): ParsedAmount {
  * `"123,45" -> "yüz yirmi üç lira kırk beş kuruş"`
  *
  * - Metin girdide hem `1.234,56` (Türkçe) hem `1,234.56` biçimi anlaşılır.
- *   Tek ayraç varsa ondalık ayracı sayılır.
+ *   Tek ayraç varsa ondalık ayracı sayılır (`"1.000"` = bir lira; bin için `"1.000,00"` yazın).
+ * - Başta ya da sonda para birimi yazılabilir: `"100 TL"`, `"₺1.250,50"`, `"$5"` (USD ile).
  * - Kuruşlar 2 basamağa yarım yukarı yuvarlanır.
  * - Kesin sonuç için `number` yerine metin verin.
  */
@@ -144,7 +170,7 @@ export function amountToWords(amount: string | number | bigint, currency = "TRY"
   const [mainUnit, subUnit] = units;
 
   let parsed: ParsedAmount;
-  if (typeof amount === "string") parsed = parseAmountString(amount);
+  if (typeof amount === "string") parsed = parseAmountString(amount, code);
   else if (typeof amount === "number") parsed = parseAmountNumber(amount);
   else if (typeof amount === "bigint") {
     parsed = { negative: amount < 0n, intDigits: (amount < 0n ? -amount : amount).toString(), fracDigits: "" };

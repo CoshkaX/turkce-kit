@@ -19,6 +19,7 @@ import csv
 import gzip
 import io
 import json
+import os
 import re
 import sys
 import time
@@ -238,12 +239,13 @@ def _process_csv_chunk(args):
         extra = []
         for col_idx, op_i, _ in idx_targets:
             value = row[col_idx] if col_idx < len(row) else ""
-            res = _csv_cell(_apply(fns[op_i], value, errors))
+            res = _apply(fns[op_i], value, errors)
             if in_place:
-                if col_idx < len(new):
-                    new[col_idx] = res
+                # İşlenemeyen hücre (ör. geçersiz tutar) yerinde değiştirmede silinmez, olduğu gibi kalır.
+                if col_idx < len(new) and res is not None:
+                    new[col_idx] = _csv_cell(res)
             else:
-                extra.append(res)
+                extra.append(_csv_cell(res))
         out.append(new + extra)
     return out, errors[0]
 
@@ -322,12 +324,21 @@ def _process_jsonl_chunk(args):
         stripped = line.strip()
         if not stripped:
             continue
-        obj = json.loads(stripped)
+        try:
+            obj = json.loads(stripped)
+        except ValueError:
+            raise ValueError(f"Geçersiz JSON satırı: {stripped[:60]!r}") from None
         if not isinstance(obj, dict):
             raise ValueError("JSONL satırları nesne ({...}) olmalı")
         results = []
         for col, op_i, target in targets:
-            results.append((target, _apply(fns[op_i], obj.get(col), errors)))
+            res = _apply(fns[op_i], obj.get(col), errors)
+            if in_place and res is None:
+                continue  # olmayan, boş ya da işlenemeyen alan olduğu gibi kalır
+            results.append((target, res))
+        if in_place and not results:
+            out.append(stripped)
+            continue
         if not in_place and stripped.endswith("}") and not any(t in obj for t, _ in results):
             # Orijinal satırı bozmadan yeni alanları sona ekle (sayı biçimleri vb. korunur)
             body = stripped[:-1].rstrip()
@@ -417,21 +428,36 @@ def process_file(
     - ``workers > 1`` ile birden çok işlemci çekirdeği kullanılır.
 
     Döndürür: ``{"rows": işlenen satır, "errors": işlenemeyen hücre sayısı}``.
-    İşlenemeyen hücreler (ör. geçersiz tutar) boş bırakılır.
+    İşlenemeyen hücreler (ör. geçersiz tutar) boş bırakılır; ``in_place=True`` ile olduğu gibi kalır.
     """
     plan = _Plan(columns, ops, in_place, pairs)
+    if input_path != "-" and output_path != "-" and os.path.exists(output_path) and os.path.samefile(input_path, output_path):
+        raise ValueError("Çıktı dosyası girdi dosyasıyla aynı olamaz (girdi silinirdi). Başka bir -o adı verin.")
     in_fmt = input_format or (detect_format(input_path) if input_path != "-" else "csv")
     out_fmt = output_format or (detect_format(output_path) if output_path != "-" else in_fmt)
     if in_fmt != out_fmt and not (in_fmt in ("csv", "tsv") and out_fmt in ("csv", "tsv")):
         raise ValueError("Girdi ve çıktı aynı türde olmalı (CSV/TSV, JSONL veya Parquet).")
     progress = _Progress(quiet)
-    if in_fmt == "parquet":
-        stats = _process_parquet(input_path, output_path, plan, chunk_size, limit, progress)
-    elif in_fmt == "jsonl":
-        stats = _process_jsonl(input_path, output_path, plan, encoding, workers, chunk_size, limit, progress)
-    else:
-        stats = _process_csv(input_path, output_path, plan, in_fmt, out_fmt, encoding, delimiter, bom, workers,
-                             chunk_size, limit, progress)
+    # Önce geçici dosyaya yazılır, bitince adı değiştirilir: hata olursa yarım dosya kalmaz,
+    # aynı adlı eski bir çıktı da bozulmaz.
+    head, base = os.path.split(output_path)
+    work = output_path if output_path == "-" else os.path.join(head, f".{base}.{os.getpid()}.yarim")
+    if work != "-":
+        work += base[base.index("."):] if "." in base else ""
+    try:
+        if in_fmt == "parquet":
+            stats = _process_parquet(input_path, work, plan, chunk_size, limit, progress)
+        elif in_fmt == "jsonl":
+            stats = _process_jsonl(input_path, work, plan, encoding, workers, chunk_size, limit, progress)
+        else:
+            stats = _process_csv(input_path, work, plan, in_fmt, out_fmt, encoding, delimiter, bom, workers,
+                                 chunk_size, limit, progress)
+    except BaseException:
+        if work != "-" and os.path.exists(work):
+            os.remove(work)
+        raise
+    if work != "-":
+        os.replace(work, output_path)
     progress.done()
     return stats
 
@@ -441,6 +467,10 @@ def _limited(it: Iterable[Any], limit: Optional[int]) -> Iterator[Any]:
         if limit is not None and i >= limit:
             return
         yield x
+
+
+# Çok uzun hücreler (ör. tek hücrede bir kitap bölümü) için Python'un 128 KB sınırı kaldırılır.
+csv.field_size_limit(min(sys.maxsize, 2**31 - 1))
 
 
 def _process_csv(input_path, output_path, plan, in_fmt, out_fmt, encoding, delimiter, bom, workers, chunk_size,
@@ -454,7 +484,9 @@ def _process_csv(input_path, output_path, plan, in_fmt, out_fmt, encoding, delim
     try:
         header = next(reader)
     except StopIteration:
-        raise ValueError("Dosya boş.") from None
+        header = []
+    if not header:
+        raise ValueError("Dosya boş.")
     if header and header[0].startswith("﻿"):
         header[0] = header[0][1:]
     missing = [c for c in plan.columns if c not in header]
@@ -536,6 +568,8 @@ def _process_parquet(input_path, output_path, plan, chunk_size, limit, progress)
             for col, op_i, target in plan.targets:
                 values = table.column(col).to_pylist()
                 res = [_apply(plan.fns[op_i], v, err) for v in values]
+                if plan.in_place:
+                    res = [v if r is None else r for r, v in zip(res, values)]
                 arr = pa.array(res)
                 if plan.in_place:
                     table = table.set_column(table.schema.get_field_index(col), col, arr)
@@ -565,6 +599,8 @@ def process_rows(rows: Iterable[Dict[str, Any]], columns: Optional[Sequence[str]
     for row in rows:
         new = dict(row)
         for col, op_i, target in plan.targets:
-            new[target] = _apply(plan.fns[op_i], row.get(col), err)
+            res = _apply(plan.fns[op_i], row.get(col), err)
+            if not (plan.in_place and res is None):
+                new[target] = res
         yield new
 

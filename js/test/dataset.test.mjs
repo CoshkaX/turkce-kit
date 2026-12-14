@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -59,4 +59,37 @@ test("cli: çıktı verilmezse DOSYA_islenmis", () => {
   const r = spawnSync(process.execPath, [CLI, "isle", src, "-c", "yorum", "--op", "duzelt,hece", "-q"], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(readFileSync(join(tmp, "yorumlar_islenmis.csv"), "utf8"), "yorum,yorum_deascii,yorum_syllables\ncok guzel,çok güzel,cok gu-zel\n");
+});
+
+test("yerinde değiştirme işlenemeyen hücreyi silmez, olmayan alanı eklemez", () => {
+  const c = join(tmp, "ip.csv");
+  writeFileSync(c, "tutar\n100 TL\nbozuk\n");
+  let r = spawnSync(process.execPath, [CLI, "isle", c, "-o", join(tmp, "ip.out.csv"), "-c", "tutar", "--op", "tutar", "--in-place", "-q"], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(readFileSync(join(tmp, "ip.out.csv"), "utf8"), "tutar\nyüz lira\nbozuk\n");
+  const j = join(tmp, "ip.jsonl");
+  writeFileSync(j, '{"a":"cok guzel"}\n{"b":1}\n{"a":["x"]}\n{"a":null}\n');
+  r = spawnSync(process.execPath, [CLI, "isle", j, "-o", join(tmp, "ip.out.jsonl"), "-c", "a", "--op", "duzelt", "--in-place", "-q"], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(readFileSync(join(tmp, "ip.out.jsonl"), "utf8"), '{"a":"çok güzel"}\n{"b":1}\n{"a":["x"]}\n{"a":null}\n');
+});
+
+test("aynı dosyaya yazmaz, hata olursa yarım çıktı bırakmaz", () => {
+  const c = join(tmp, "same.csv");
+  writeFileSync(c, "a\nx\n");
+  let r = spawnSync(process.execPath, [CLI, "isle", c, "-o", c, "-c", "a", "--op", "kok", "-q"], { encoding: "utf8" });
+  assert.equal(r.status, 2);
+  assert.equal(readFileSync(c, "utf8"), "a\nx\n");
+  const b = join(tmp, "bad.jsonl");
+  writeFileSync(b, '{"a":"x"}\n{bozuk\n');
+  r = spawnSync(process.execPath, [CLI, "isle", b, "-o", join(tmp, "bad.out.jsonl"), "-c", "a", "--op", "kok", "-q"], { encoding: "utf8" });
+  assert.equal(r.status, 2);
+  assert.equal(existsSync(join(tmp, "bad.out.jsonl")), false);
+});
+
+test("Windows-1254 metin dosyası okunur", () => {
+  const f = join(tmp, "tr1254.txt");
+  writeFileSync(f, Buffer.from([0x63, 0x6f, 0x6b, 0x20, 0x67, 0xfc, 0x7a, 0x65, 0x6c]));
+  const r = spawnSync(process.execPath, [CLI, "duzelt", "-d", f], { encoding: "utf8" });
+  assert.equal(r.stdout, "çok güzel\n");
 });

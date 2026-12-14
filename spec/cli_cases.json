@@ -272,7 +272,7 @@
   "args": [
    "--version"
   ],
-  "stdout": "turkce-kit 0.2.1\n",
+  "stdout": "turkce-kit 0.2.2\n",
   "code": 0
  },
  {
@@ -326,5 +326,47 @@
   ],
   "stdout": "",
   "code": 2
+ },
+ {
+  "args": [
+   "ek",
+   "KİTAP",
+   "yonelme"
+  ],
+  "stdout": "KİTABA\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "ek",
+   "hal",
+   "belirtme"
+  ],
+  "stdout": "hali\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "tutar",
+   "₺1.250,50"
+  ],
+  "stdout": "bin iki yüz elli lira elli kuruş\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "kok",
+   "İstanbul‘a"
+  ],
+  "stdout": "İstanbul\n",
+  "code": 0
+ },
+ {
+  "args": [
+   "kvkk",
+   "plaka 06 A 1234"
+  ],
+  "stdout": "plaka [PLAKA]\n",
+  "code": 0
  }
 ]

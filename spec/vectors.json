@@ -426,6 +426,46 @@
       "3.07",
       "GBP",
       "üç sterlin yedi peni"
+    ],
+    [
+      "100 TL",
+      "TRY",
+      "yüz lira"
+    ],
+    [
+      "₺1.250,50",
+      "TRY",
+      "bin iki yüz elli lira elli kuruş"
+    ],
+    [
+      "1.250,50 ₺",
+      "TRY",
+      "bin iki yüz elli lira elli kuruş"
+    ],
+    [
+      "100 lira",
+      "TRY",
+      "yüz lira"
+    ],
+    [
+      "$5",
+      "USD",
+      "beş dolar"
+    ],
+    [
+      "5 USD",
+      "USD",
+      "beş dolar"
+    ],
+    [
+      "€ 20",
+      "EUR",
+      "yirmi avro"
+    ],
+    [
+      "1 250,50",
+      "TRY",
+      "bin iki yüz elli lira elli kuruş"
     ]
   ],
   "amount_to_words_errors": [
@@ -456,6 +496,14 @@
     [
       "10",
       "constructor"
+    ],
+    [
+      "$5",
+      "TRY"
+    ],
+    [
+      "TL",
+      "TRY"
     ]
   ],
   "is_valid_tckn": [
@@ -914,6 +962,14 @@
     [
       "123",
       "123"
+    ],
+    [
+      "İstanbul‘a",
+      "İstanbul"
+    ],
+    [
+      "Ankaraʼdan",
+      "Ankara"
     ]
   ],
   "segment": [
@@ -993,6 +1049,20 @@
       "selfie",
       [
         "selfie"
+      ]
+    ],
+    [
+      "İstanbul‘a",
+      [
+        "İstanbul",
+        "‘a"
+      ]
+    ],
+    [
+      "Ankaraʼdan",
+      [
+        "Ankara",
+        "ʼdan"
       ]
     ]
   ],
@@ -1301,6 +1371,84 @@
         "p1sg"
       ],
       "kitabım"
+    ],
+    [
+      "hal",
+      [
+        "accusative"
+      ],
+      "hali"
+    ],
+    [
+      "hal",
+      [
+        "dative"
+      ],
+      "hale"
+    ],
+    [
+      "hal",
+      [
+        "genitive"
+      ],
+      "halin"
+    ],
+    [
+      "KİTAP",
+      [
+        "dative"
+      ],
+      "KİTABA"
+    ],
+    [
+      "KİTAP",
+      [
+        "plural",
+        "locative"
+      ],
+      "KİTAPLARDA"
+    ],
+    [
+      "ANKARA",
+      [
+        "dative"
+      ],
+      "ANKARA'YA"
+    ],
+    [
+      "AHMET",
+      [
+        "dative"
+      ],
+      "AHMET'E"
+    ],
+    [
+      "NATO",
+      [
+        "dative"
+      ],
+      "NATO'ya"
+    ],
+    [
+      "ABD",
+      [
+        "locative"
+      ],
+      "ABD'de"
+    ],
+    [
+      "THY",
+      [
+        "dative"
+      ],
+      "THY'ye"
+    ],
+    [
+      "ÇOCUK",
+      [
+        "accusative"
+      ],
+      "ÇOCUĞU"
     ]
   ],
   "add_suffix_errors": [
@@ -1665,6 +1813,39 @@
           "10000000146"
         ]
       ]
+    ],
+    [
+      "plaka 06 A 1234",
+      [
+        [
+          "plate",
+          6,
+          15,
+          "06 A 1234"
+        ]
+      ]
+    ],
+    [
+      "35 V 12345 plakalı araç",
+      [
+        [
+          "plate",
+          0,
+          10,
+          "35 V 12345"
+        ]
+      ]
+    ],
+    [
+      "Saat 10:30'da 06 M 1234",
+      [
+        [
+          "plate",
+          14,
+          23,
+          "06 M 1234"
+        ]
+      ]
     ]
   ],
   "mask_pii_errors": [
@@ -1777,6 +1958,15 @@
     [
       "",
       []
+    ],
+    [
+      "Ankara‘da",
+      [
+        "An",
+        "ka",
+        "ra‘",
+        "da"
+      ]
     ]
   ],
   "hyphenate": [

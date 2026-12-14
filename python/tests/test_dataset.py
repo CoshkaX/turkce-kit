@@ -133,3 +133,43 @@ def test_cli_default_output_file(tmp_path):
     assert cli.main(["isle", str(src), "-c", "yorum", "--op", "duzelt,hece", "-q"]) == 0
     assert (tmp_path / "yorumlar_islenmis.csv").read_text("utf-8") == \
         "yorum,yorum_deascii,yorum_syllables\ncok guzel,çok güzel,cok gu-zel\n"
+
+
+def test_in_place_keeps_unprocessable_cells(tmp_path):
+    src = tmp_path / "t.csv"
+    src.write_text("tutar\n100 TL\nbozuk\n", "utf-8")
+    out = tmp_path / "o.csv"
+    assert cli.main(["isle", str(src), "-o", str(out), "-c", "tutar", "--op", "tutar", "--in-place", "-q"]) == 0
+    assert out.read_text("utf-8") == "tutar\nyüz lira\nbozuk\n"
+
+
+def test_jsonl_in_place_does_not_add_missing_keys(tmp_path):
+    src = tmp_path / "t.jsonl"
+    src.write_text('{"a":"cok guzel"}\n{"b":1}\n{"a":["x"]}\n{"a":null}\n', "utf-8")
+    out = tmp_path / "o.jsonl"
+    assert cli.main(["isle", str(src), "-o", str(out), "-c", "a", "--op", "duzelt", "--in-place", "-q"]) == 0
+    assert out.read_text("utf-8") == '{"a":"çok güzel"}\n{"b":1}\n{"a":["x"]}\n{"a":null}\n'
+
+
+def test_same_file_and_no_partial_output(tmp_path):
+    src = tmp_path / "t.csv"
+    src.write_text("a\nx\n", "utf-8")
+    assert cli.main(["isle", str(src), "-o", str(src), "-c", "a", "--op", "kok", "-q"]) == 2
+    assert src.read_text("utf-8") == "a\nx\n"
+    bad = tmp_path / "b.jsonl"
+    bad.write_text('{"a":"x"}\n{bozuk\n', "utf-8")
+    assert cli.main(["isle", str(bad), "-o", str(tmp_path / "o.jsonl"), "-c", "a", "--op", "kok", "-q"]) == 2
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["b.jsonl", "t.csv"]
+
+
+def test_very_long_csv_cell(tmp_path):
+    src = tmp_path / "t.csv"
+    src.write_text("a\n" + "cok " * 60000 + "\n", "utf-8")
+    assert cli.main(["isle", str(src), "-o", str(tmp_path / "o.csv"), "-c", "a", "--op", "duzelt", "-q"]) == 0
+
+
+def test_cli_reads_windows_1254_file(tmp_path, capsys):
+    f = tmp_path / "t.txt"
+    f.write_bytes("cok güzel".encode("cp1254"))
+    assert cli.main(["duzelt", "-d", str(f)]) == 0
+    assert capsys.readouterr().out == "çok güzel\n"

@@ -90,14 +90,15 @@ turkce isle --help                                     # bütün seçenekler
 | `syllables` (`hece`) | Heceler: "kitaplarımız" → "ki-tap-la-rı-mız" |
 | `lower`, `upper`, `title` | Türkçeye uygun harf dönüşümü |
 | `ascii`, `slug` | "Çağrı" → "Cagri", "Kâğıt Fiyatları" → "kagit-fiyatlari" |
-| `number_words`, `amount_words[:USD]` | "1234" → "bin iki yüz otuz dört", "123,45" → "yüz yirmi üç lira kırk beş kuruş" |
+| `number_words`, `amount_words[:USD]` | "1234" → "bin iki yüz otuz dört", "123,45" → "yüz yirmi üç lira kırk beş kuruş", "₺1.250 TL" gibi para birimi işaretleri de anlaşılır |
 | `tckn`, `vkn` | Geçerli mi: `true` / `false` |
 | `iban`, `phone`, `plate` | Biçimlendirir, geçersizse boş bırakır |
 
 - **Biçim:** Uzantıdan anlaşılır (`.csv`, `.tsv`, `.jsonl`, `.parquet`, sonuna `.gz` eklenebilir).
 - **CSV:** Kodlama (UTF-8 ya da Türkçe Windows/Excel'in Windows-1254'ü) ve ayraç (`,` `;` sekme `|`) otomatik bulunur. Çıktıyı Excel'de açacaksanız `--bom` ekleyin.
 - **JSONL:** Satırın geri kalanına dokunulmaz; büyük sayılar ve `1.0` gibi değerler bozulmaz.
-- **Hatalı hücreler:** İşlenemeyen hücreler (ör. geçersiz tutar) boş bırakılır, sayısı sonda raporlanır.
+- **Hatalı hücreler:** İşlenemeyen hücreler (ör. geçersiz tutar) boş bırakılır, sayısı sonda raporlanır. `--in-place` ile bu hücreler olduğu gibi kalır, veri silinmez.
+- **Güvenli yazma:** Çıktı önce geçici dosyaya yazılır; hata olursa yarım dosya kalmaz. Girdi dosyasının üzerine yazılmaz.
 - **Hız:** 1 milyon cümlelik CSV'de kök bulma, Python'da tek çekirdekle yaklaşık 50 saniye sürer. `--workers N` ile çekirdek sayısına göre hızlanır. Node sürümü tek çekirdekle Python'dan yaklaşık 2–3 kat hızlıdır.
 
 ### Python'dan, pandas ve Hugging Face ile
