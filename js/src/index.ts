@@ -32,3 +32,9 @@ export {
 } from "./morph.js";
 export { findPii, maskPii, PII_TYPES, type PiiMatch } from "./pii.js";
 export { syllables, hyphenate } from "./syllable.js";
+export { splitSentences } from "./sentences.js";
+export { cleanText, type CleanOptions } from "./clean.js";
+export { wordsToNumber, wordsToAmount } from "./parse-numbers.js";
+export { words, removeStopwords, STOPWORDS } from "./words.js";
+export { parseDate, formatDate, DATE_STYLES, type DateStyle } from "./dates.js";
+export { dedupeKey, dropDuplicates } from "./dedupe.js";

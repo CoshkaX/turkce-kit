@@ -453,6 +453,10 @@ class Analysis(NamedTuple):
     cost: float
 
 
+# Bundan uzun "kelimeler" (metne gömülü base64 veri, boşluksuz yapıştırılmış metin) çözümlenmez; en uzun
+# Türkçe kelimeler ve bitişik yazılmış sayılar bu sınırın altındadır.
+_MAX_WORD = 100
+
 _IRREGULAR = {"bana": ("ben", "dat", 2), "sana": ("sen", "dat", 2)}
 
 
@@ -461,6 +465,8 @@ def _analyze_lower(word: str, capitalized: bool = False) -> Tuple[Analysis, ...]
     if word in _IRREGULAR:
         lem, case, cut = _IRREGULAR[word]
         return (Analysis(lem, "P", (case,), (word[:cut], word[cut:]), 1.0),)
+    if len(word) > _MAX_WORD:
+        return ()
     lex = _lexicon()
     cands = []  # [maliyet, sıklık, -kök uzunluğu, sözlük sırası, Analysis, kök uzunluğu]
     for k in range(len(word), 0, -1):
@@ -532,7 +538,7 @@ def _analyze_lower(word: str, capitalized: bool = False) -> Tuple[Analysis, ...]
 
 def _guess(word: str) -> Optional[Analysis]:
     """Sözlükte olmayan kelimeler için yalnızca isim çekim ekleriyle tahmin."""
-    if any(ord(c) > 0xFFFF for c in word):
+    if len(word) > _MAX_WORD or any(ord(c) > 0xFFFF for c in word):
         return None
     best = None
     for k in range(3, len(word) - 1):
@@ -620,7 +626,7 @@ def lemma(word: str) -> str:
     guess = _guess(low)
     if guess is None:
         return word if _is_capitalized(word) else low  # bilinmeyen özel ad (Ahmet) korunur
-    return word[: len(guess.lemma)] if word[:1].isupper() else guess.lemma
+    return word[: len(guess.lemma)] if _is_capitalized(word) else guess.lemma
 
 
 def _derived_lemma(a: Analysis) -> str:
@@ -1034,6 +1040,8 @@ def _ascii_lower(word: str) -> str:
 
 
 def _best_surface(original: str, capitalized: bool) -> Optional[str]:
+    if len(original) > _MAX_WORD:
+        return None
     low = _ascii_lower(original)
     asc = _ascii(low)
     best = None
@@ -1110,6 +1118,8 @@ def _numeral_compound(low: str) -> Optional[str]:
     """Bitişik sayı: baştaki parçalar sayı kelimesi, son parça ekli bir sayı olabilir (onbeşinci)."""
     asc = _ascii(low)
     n = len(asc)
+    if n > _MAX_WORD:
+        return None
 
     def go(i: int, parts: int) -> Optional[str]:
         for k in range(min(n, i + 6), i + 1, -1):
@@ -1187,7 +1197,7 @@ def _question_particle(word: str, prev: str) -> Optional[str]:
 
 
 # E-posta ve web adresi içeren parçalar (yalnızca ASCII boşluklarla ayrılır; TS sürümüyle aynı)
-_SKIP_CHUNK = re.compile(r"[^ \t\n\r\f\v]*(@|://|www\.)[^ \t\n\r\f\v]*")
+_CHUNK = re.compile(r"[^ \t\n\r\f\v]+")
 _SENTENCE_END = set(".!?\n")
 
 
@@ -1215,8 +1225,14 @@ def deasciify(text: str) -> str:
     - E-posta ve web adresleri, tek harflik kelimeler ve kelimelerinin çoğu Türkçe olarak
       tanınmayan cümleler (ör. İngilizce) olduğu gibi bırakılır.
     """
-    skip = [(m.start(), m.end()) for m in _SKIP_CHUNK.finditer(text)]
-    spans = [(a, b) for a, b in _word_spans(text) if not any(s0 <= a < s1 for s0, s1 in skip)]
+    spans = _word_spans(text)
+    if "@" in text or "://" in text or "www." in text:
+        skipped = bytearray(len(text))
+        for m in _CHUNK.finditer(text):
+            chunk = m.group(0)
+            if "@" in chunk or "://" in chunk or "www." in chunk:
+                skipped[m.start():m.end()] = b"\x01" * len(chunk)
+        spans = [(a, b) for a, b in spans if not skipped[a]]
     # Cümle cümle: kelimelerin yarısından azı Türkçe tanınıyorsa (en az 3 kelimelik cümlede) dokunma.
     keep = [True] * len(spans)
     typed = [False] * len(spans)  # cümle zaten Türkçe karakterle yazılmış

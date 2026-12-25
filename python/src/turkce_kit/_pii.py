@@ -104,7 +104,7 @@ def find_pii(text: str, types: Optional[Iterable[str]] = None) -> List[PiiMatch]
     """
     chosen = _check_types(types)
     found: List[PiiMatch] = []
-    taken: List[range] = []
+    taken = bytearray(len(text))  # başka bir türe ayrılmış karakterler
     for kind in PII_TYPES:  # öncelik sırası
         if kind not in chosen:
             continue
@@ -115,11 +115,11 @@ def find_pii(text: str, types: Optional[Iterable[str]] = None) -> List[PiiMatch]
             stripped = value.rstrip(" .-")
             b -= len(value) - len(stripped)
             value = stripped
-            if any(a < r.stop and r.start < b for r in taken):
+            if any(taken[a:b]):
                 continue
             if _valid(kind, value):
                 found.append(PiiMatch(kind, a, b, value))
-                taken.append(range(a, b))
+                taken[a:b] = b"\x01" * (b - a)
     found.sort(key=lambda x: x.start)
     return found
 

@@ -5,6 +5,9 @@ vektörlerinden geçer.
 """
 
 from ._case import equals_ignore_case, lower, title, upper
+from ._clean import clean_text
+from ._dates import DATE_STYLES, format_date, parse_date
+from ._dedupe import dedupe_key, drop_duplicates
 from ._morph import (
     SUFFIXES,
     Analysis,
@@ -19,7 +22,9 @@ from ._morph import (
     tokenize,
 )
 from ._numbers import CURRENCIES, amount_to_words, number_to_words
+from ._parse_numbers import words_to_amount, words_to_number
 from ._pii import PII_TYPES, PiiMatch, find_pii, mask_pii
+from ._sentences import split_sentences
 from ._syllable import hyphenate, syllables
 from ._sort import compare, sort, sort_key
 from ._text import slugify, to_ascii
@@ -33,8 +38,9 @@ from ._validators import (
     normalize_phone,
     normalize_plate,
 )
+from ._words import STOPWORDS, remove_stopwords, words
 
-__version__ = "0.2.2"
+__version__ = "0.3.0"
 
 __all__ = [
     "lower",
@@ -74,4 +80,16 @@ __all__ = [
     "PII_TYPES",
     "syllables",
     "hyphenate",
+    "split_sentences",
+    "clean_text",
+    "words_to_number",
+    "words_to_amount",
+    "words",
+    "remove_stopwords",
+    "STOPWORDS",
+    "parse_date",
+    "format_date",
+    "DATE_STYLES",
+    "dedupe_key",
+    "drop_duplicates",
 ]

@@ -169,3 +169,82 @@ def test_syllables(case):
 @cases("hyphenate")
 def test_hyphenate(case):
     assert tk.hyphenate(case[0], case[1]) == case[2]
+
+
+@cases("split_sentences")
+def test_split_sentences(case):
+    assert tk.split_sentences(case[0]) == case[1]
+
+
+@cases("clean_text")
+def test_clean_text(case):
+    assert tk.clean_text(case[0], **{name: True for name in case[1]}) == case[2]
+
+
+@cases("words_to_number")
+def test_words_to_number(case):
+    assert tk.words_to_number(case[0]) == int(case[1])
+
+
+@cases("words_to_number_errors")
+def test_words_to_number_errors(case):
+    with pytest.raises(ValueError):
+        tk.words_to_number(case)
+
+
+@cases("words_to_amount")
+def test_words_to_amount(case):
+    assert str(tk.words_to_amount(case[0], case[1])) == case[2]
+
+
+@cases("words_to_amount_errors")
+def test_words_to_amount_errors(case):
+    with pytest.raises(ValueError):
+        tk.words_to_amount(case[0], case[1])
+
+
+@cases("words")
+def test_words(case):
+    assert tk.words(case[0]) == case[1]
+
+
+@cases("remove_stopwords")
+def test_remove_stopwords(case):
+    assert tk.remove_stopwords(case[0], case[1]) == case[2]
+
+
+@cases("parse_date")
+def test_parse_date(case):
+    assert tk.parse_date(case[0]) == case[1]
+
+
+@cases("format_date")
+def test_format_date(case):
+    assert tk.format_date(case[0], case[1]) == case[2]
+
+
+@cases("dedupe_key")
+def test_dedupe_key(case):
+    assert tk.dedupe_key(case[0]) == case[1]
+
+
+@cases("drop_duplicates")
+def test_drop_duplicates(case):
+    assert tk.drop_duplicates(case[0], exact=case[1]) == case[2]
+
+
+def test_number_round_trip():
+    for n in [*range(0, 3000), 10**6, 10**9 + 1, 10**21 - 1, -1001, 200_000, 1_001_001]:
+        text = tk.number_to_words(n)
+        assert tk.words_to_number(text) == tk.words_to_number(text.replace(" ", "")) == n
+
+
+def test_long_input_is_fast():
+    """Boşluksuz çok uzun metin (ör. gömülü base64) işlemi kilitlememeli ya da çökertmemeli."""
+    import time
+
+    start = time.time()
+    for text in ("kitaplarimizdan" * 4000, "ikibin" * 5000, "abc.Dab" * 10000, "! " * 20000, "TR12" * 10000, "a@b.co " * 5000):
+        for fn in (tk.deasciify, tk.lemmatize_text, tk.segment_text, tk.split_sentences, tk.dedupe_key, tk.find_pii, tk.clean_text):
+            fn(text)
+    assert time.time() - start < 30

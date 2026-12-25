@@ -76,3 +76,33 @@ test("CommonJS ile require edilebilir", () => {
   const cjs = require("../dist/index.cjs");
   assert.equal(cjs.upper("istanbul"), "İSTANBUL");
 });
+
+each("split_sentences", ([i, o]) => assert.deepEqual(tk.splitSentences(i), o));
+each("clean_text", ([i, opts, o]) => {
+  const names = { single_line: "singleLine" };
+  assert.equal(tk.cleanText(i, Object.fromEntries(opts.map((k) => [names[k] ?? k, true]))), o);
+});
+each("words_to_number", ([i, o]) => assert.equal(String(tk.wordsToNumber(i)), o));
+each("words_to_number_errors", (i) => assert.throws(() => tk.wordsToNumber(i), RangeError));
+each("words_to_amount", ([i, cur, o]) => assert.equal(tk.wordsToAmount(i, cur), o));
+each("words_to_amount_errors", ([i, cur]) => assert.throws(() => tk.wordsToAmount(i, cur), RangeError));
+each("words", ([i, o]) => assert.deepEqual(tk.words(i), o));
+each("remove_stopwords", ([i, own, o]) => assert.equal(tk.removeStopwords(i, own ?? undefined), o));
+each("parse_date", ([i, o]) => assert.equal(tk.parseDate(i), o));
+each("format_date", ([i, style, o]) => assert.equal(tk.formatDate(i, style), o));
+each("dedupe_key", ([i, o]) => assert.equal(tk.dedupeKey(i), o));
+each("drop_duplicates", ([i, exact, o]) => assert.deepEqual(tk.dropDuplicates(i, { exact }), o));
+
+test("JS'e özgü: wordsToNumber türleri ve gidiş-dönüş", () => {
+  assert.equal(tk.wordsToNumber("bin iki yüz"), 1200);
+  assert.equal(tk.wordsToNumber("dokuz yüz kentilyon"), 900n * 10n ** 18n);
+  for (let n = 0; n < 3000; n++) assert.equal(tk.wordsToNumber(tk.numberToWords(n).replace(/ /g, "")), n);
+});
+
+test("çok uzun boşluksuz metin kilitlemez", () => {
+  const start = Date.now();
+  for (const [s, n] of [["kitaplarimizdan", 4000], ["ikibin", 5000], ["abc.Dab", 10000], ["! ", 20000], ["TR12", 10000], ["a@b.co ", 5000]]) {
+    for (const fn of [tk.deasciify, tk.lemmatizeText, tk.segmentText, tk.splitSentences, tk.dedupeKey, (x) => tk.findPii(x), (x) => tk.cleanText(x)]) fn(s.repeat(n));
+  }
+  assert.ok(Date.now() - start < 30000);
+});

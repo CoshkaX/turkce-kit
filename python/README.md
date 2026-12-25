@@ -6,7 +6,7 @@
 ![License](https://img.shields.io/github/license/CoshkaX/turkce-kit?style=flat)
 ![Tests](https://github.com/CoshkaX/turkce-kit/actions/workflows/test.yml/badge.svg)
 
-Türkçe metin araçları: **Türkçe karakter düzeltme, kişisel veri maskeleme (KVKK), kök bulma, eklere ayırma, ek ekleme, heceleme**, Türkçeye uygun harf dönüşümü ve sıralama, sayıyı/tutarı yazıya çevirme, TCKN/VKN/IBAN/plaka/telefon doğrulama. **Python ve TypeScript için aynı API**, milyonlarca satırlık CSV/JSONL dosyaları için komut satırı aracı.
+Türkçe metin araçları: **Türkçe karakter düzeltme, kişisel veri maskeleme (KVKK), kök bulma, eklere ayırma, cümlelere bölme, metin temizleme, tekrar ayıklama, ek ekleme, heceleme**, Türkçeye uygun harf dönüşümü ve sıralama, sayıyı ve tutarı yazıya, yazıyı sayıya çevirme, tarih okuma, TCKN/VKN/IBAN/plaka/telefon doğrulama. **Python ve TypeScript için aynı API**, milyonlarca satırlık CSV/JSONL dosyaları için komut satırı aracı.
 
 ```text
 deasciify("Cok guzel bir gun gecirdik")   → "Çok güzel bir gün geçirdik"
@@ -21,6 +21,9 @@ add_suffix("THY", "dative")       → "THY'ye"
 lower("IŞIK")                     → "ışık"        (Python'un kendi .lower()'ı "işik" verir)
 sort(["şeker", "su", "çay"])      → ["çay", "su", "şeker"]
 amount_to_words("1.234,56")       → "bin iki yüz otuz dört lira elli altı kuruş"
+words_to_number("bin iki yüz otuz dört") → 1234
+split_sentences("Dr. Ali geldi. 3. sınıfı gördü.") → ["Dr. Ali geldi.", "3. sınıfı gördü."]
+parse_date("25 Aralık 2026 Cuma") → "2026-12-25"
 ```
 
 - **Dataset'ler için:** `turkce isle veri.csv -c yorum --op kok`. Dosya akış olarak işlenir, bellekte tutulmaz; CSV/TSV/JSONL/Parquet ve `.gz` desteklenir.
@@ -46,6 +49,11 @@ turkce ek Ankara yonelme                       # Ankara'ya
 turkce yaziya 1234                             # bin iki yüz otuz dört
 turkce tc 10000000146                          # true
 turkce plaka 34abc123                          # 34 ABC 123
+turkce cumle "Dr. Ali geldi. Sonra gitti."     # her cümle ayrı satırda
+turkce sayiya "yüz lira elli kuruş"            # 100.50
+turkce tarih:uzun 25.12.2026                   # 25 Aralık 2026
+turkce ozet yorumlar.csv                       # veri özeti: boş, tekrar, eksik Türkçe karakter, kişisel veri
+turkce tekrar yorumlar.csv -c yorum            # tekrar eden satırları atar
 turkce yardim                                  # bütün komutlar
 turkce islemler                                # bütün işlemler ve Türkçe adları
 ```
@@ -91,6 +99,11 @@ turkce isle --help                                     # bütün seçenekler
 | `lower`, `upper`, `title` | Türkçeye uygun harf dönüşümü |
 | `ascii`, `slug` | "Çağrı" → "Cagri", "Kâğıt Fiyatları" → "kagit-fiyatlari" |
 | `number_words`, `amount_words[:USD]` | "1234" → "bin iki yüz otuz dört", "123,45" → "yüz yirmi üç lira kırk beş kuruş", "₺1.250 TL" gibi para birimi işaretleri de anlaşılır |
+| `sentences` (`cümle`) | Cümlelere böler, her cümle ayrı satırda (`"cumle:\|"` ile ayraç değişir) |
+| `clean` (`temizle`) | Unicode harf biçimi, kesme işareti, tırnak ve boşlukları düzeltir. `temizle:url+kullanici+emoji` bunları siler, `temizle:teksatir` satırları birleştirir, `temizle:hepsi` hepsini yapar |
+| `to_number[:USD]` (`sayıya`) | "bin iki yüz" → "1200", "yüz lira elli kuruş" → "100.50" |
+| `date[:BİÇİM]` (`tarih`) | "25 Aralık 2026" → "2026-12-25"; `tarih:uzun`, `tarih:kisa`, `tarih:tam`. Tarih değilse boş bırakır |
+| `words` (`kelime`), `stopwords` (`gereksiz`) | Kelimelere böler; "ve", "bir", "bu" gibi kelimeleri atar |
 | `tckn`, `vkn` | Geçerli mi: `true` / `false` |
 | `iban`, `phone`, `plate` | Biçimlendirir, geçersizse boş bırakır |
 
@@ -101,12 +114,26 @@ turkce isle --help                                     # bütün seçenekler
 - **Güvenli yazma:** Çıktı önce geçici dosyaya yazılır; hata olursa yarım dosya kalmaz. Girdi dosyasının üzerine yazılmaz.
 - **Hız:** 1 milyon cümlelik CSV'de kök bulma, Python'da tek çekirdekle yaklaşık 50 saniye sürer. `--workers N` ile çekirdek sayısına göre hızlanır. Node sürümü tek çekirdekle Python'dan yaklaşık 2–3 kat hızlıdır.
 
+### Veri özeti ve tekrar ayıklama
+
+```bash
+turkce ozet yorumlar.csv                          # bütün sütunlar; -c ile seçilir, --json ile JSON
+turkce tekrar yorumlar.csv -c yorum               # -> yorumlar_tekrarsiz.csv
+turkce tekrar yorumlar.csv -c yorum --isaretle    # satırları atmaz, duplicate_of sütunu ekler
+```
+
+`ozet` her sütun için boş hücreleri, tekrarları, uzunluğu, Türkçe karakteri eksik yazılmış görünen ve kişisel veri içeren hücreleri sayar. Dosyayı değiştirmez.
+
+`tekrar` ilk geçen satırı bırakır, sonrakileri atar. Büyük/küçük harf, eksik Türkçe karakter, noktalama ve boşluk farklarını yok sayar: "Cok guzel" ile "Çok güzel!" aynı sayılır, "Adam oldu" ile "Adam öldü" sayılmaz. Bir kelimesi bile farklı olan cümleler tekrar sayılmaz. Yalnızca harfi harfine aynı satırlar için `--tam` kullanın. Birden çok `-c` verilirse hepsi aynı olan satırlar tekrar sayılır; seçilen hücreleri boş olan satırlara dokunulmaz. 1 milyon satır Python'da yaklaşık 2,5 dakika, Node'da yaklaşık 1,5 dakika sürer ve 300–450 MB bellek kullanır.
+
 ### Python'dan, pandas ve Hugging Face ile
 
 ```python
-from turkce_kit.dataset import process_file, get_op
+from turkce_kit.dataset import process_file, dedupe_file, profile_file, get_op
 
 process_file("yorumlar.csv", "cikti.csv", pairs=[("yorum", "lemma"), ("sehir", "suffix:dative")], workers=4)
+dedupe_file("yorumlar.csv", "tekrarsiz.csv", columns=["yorum"])           # {"rows": 1000, "duplicates": 120}
+profile_file("yorumlar.csv")["columns"][0]["missing_turkish"]
 
 df["yorum_kok"] = df["yorum"].map(get_op("lemma"))                        # pandas
 
@@ -117,8 +144,9 @@ ds = ds.map(lambda b: {"kok": [tk.lemmatize_text(x) for x in b["metin"]]},  # Hu
 ### Node'dan
 
 ```ts
-import { processFile } from "turkce-kit/dataset";
+import { dedupeFile, processFile, profileFile } from "turkce-kit/dataset";
 await processFile("yorumlar.csv", "cikti.csv", { pairs: [["yorum", "lemma"]] });
+await dedupeFile("yorumlar.csv", "tekrarsiz.csv", { columns: ["yorum"] });
 ```
 
 ## Türkçe karakter düzeltme
@@ -143,6 +171,29 @@ tk.find_pii(metin)   # [PiiMatch(type='phone', start=5, end=19, value='0532 123 
 ```
 
 Türler: `email`, `iban`, `card` (kredi kartı), `tckn`, `phone`, `plate`, `vkn` (isteğe bağlı). Sayısal veriler kendi doğrulama algoritmasından (TCKN algoritması, IBAN mod-97, kartta Luhn) geçmezse maskelenmez. Böylece sipariş numaraları ve tutarlar yerinde kalır: 15.396 gerçek cümlede tek bir yanlış alarm çıkmadı. VKN varsayılan olarak aranmaz, çünkü rastgele 10 haneli sayıların yaklaşık %10'u VKN algoritmasından tesadüfen geçer. İsim ve adres gibi serbest metin kişisel verileri **bulunmaz**.
+
+## Cümlelere bölme ve temizleme
+
+```python
+tk.split_sentences("Prof. Dr. Ayşe Kaya 2. Dünya Savaşı'nı anlattı. Elma, armut vb. aldık.")
+# ["Prof. Dr. Ayşe Kaya 2. Dünya Savaşı'nı anlattı.", "Elma, armut vb. aldık."]
+tk.split_sentences("ürün çok kötü. hiç beğenmedim! iade ettim")   # küçük harfle yazılmış yorumlar da bölünür
+tk.clean_text("  Ankara’ya   gittik “dün” ")                       # 'Ankara\'ya gittik "dün"'
+tk.clean_text("@ali bak https://a.com 😀", urls=True, mentions=True, emojis=True)   # "bak"
+```
+
+Kısaltmalar (Dr., vb., T.C.), sıra sayıları (3. sınıf, II. Murat), tutarlar ve alan adları bölünmez; satır sonu cümle sonu sayılır. `clean_text`, "ş" harfinin iki ayrı karakterle yazılmış hali gibi gözle görülmeyen ama aramada eşleşmeyi bozan farkları da giderir.
+
+## Yazıdan sayıya, tarihler
+
+```python
+tk.words_to_number("3 milyon 200 bin")        # 3200000   ("yüzyirmiüç", "uc yuz", "iki buçuk milyon" da olur)
+tk.words_to_amount("Yalnız yüz lira elli kuruş")   # Decimal("100.50")   (TypeScript'te "100.50" metni)
+tk.parse_date("25/12/2026 14:30")             # "2026-12-25"   (tarih değilse None)
+tk.format_date("2026-12-25", "tam")           # "25 Aralık 2026 Cuma"
+```
+
+Kurala uymayan sayılar ("iki üç", "beş yirmi") tahmin edilmez, hata verir. Tarihte gün önce okunur (Türkiye'deki gibi), saat atılır; iki basamaklı yıllar ("25.12.26") belirsiz olduğu için kabul edilmez.
 
 ## Heceleme
 
@@ -205,6 +256,11 @@ Büyük harfle başlayan kelimeler özel ad sayılır ve kesme işaretiyle ayrı
 | `deasciify`, `deasciify_word` | `deasciify`, `deasciifyWord` | Türkçe karakter düzeltme |
 | `mask_pii`, `find_pii` | `maskPii`, `findPii` | Kişisel veri bulma ve maskeleme |
 | `syllables`, `hyphenate` | `syllables`, `hyphenate` | Heceleme |
+| `split_sentences`, `words`, `remove_stopwords` | `splitSentences`, `words`, `removeStopwords` | Cümlelere ve kelimelere bölme, gereksiz kelimeleri atma ("değil", "yok", "hiç" korunur) |
+| `clean_text` | `cleanText` | Metin temizleme |
+| `words_to_number`, `words_to_amount` | `wordsToNumber`, `wordsToAmount` | Yazıyı sayıya ve tutara çevirme |
+| `parse_date`, `format_date` | `parseDate`, `formatDate` | Türkçe tarih okuma ve yazma |
+| `dedupe_key`, `drop_duplicates` | `dedupeKey`, `dropDuplicates` | Tekrar eden metinleri bulma |
 
 Notlar:
 - Tutarlarda tek ayraç varsa ondalık sayılır: `"1.234"` → "bir lira yirmi üç kuruş". Binlik ayraç kullanacaksanız kuruşu da yazın: `"1.234,00"`.
@@ -229,6 +285,8 @@ Kök bulma, [Universal Dependencies](https://universaldependencies.org/) BOUN ve
 | **turkce-kit** | %98,2 | %96,9 | %86,4 | **%0,32** |
 
 Yüret'in desen tabanlı aracı karaktersiz metinde az farkla daha isabetli. turkce-kit ise zaten doğru yazılmış metni yaklaşık 5 kat daha az bozar ve İngilizce cümlelere dokunmaz. Bu yüzden karışık dataset'lerde daha güvenlidir.
+
+**Cümlelere bölme**, aynı ağaç bankalarının noktalamayla biten 1.987 test cümlesi onarlı gruplar halinde birleştirilip yeniden bölünerek ölçüldü. Koyulan sınırların IMST'de %98,3'ü, BOUN'da %96,2'si doğru; gerçek sınırların %97,8'i ve %99,5'i bulundu. "Hatalı" sınırların önemli bir kısmı, veri kümesinin tek cümle saydığı ama içinde birden çok cümle bulunan örnekler.
 
 Kök bulmada kalan hataların önemli bir kısmı işaretleme tercihlerinden kaynaklanıyor. Bu veri kümeleri "belirtti → belir", "bildirdi → bil" diye ettirgen ve edilgen ekleri de soyarken turkce-kit TDK sözlüğündeki gibi "belirt", "bildir" döndürür. Kendiniz ölçmek için: [`tools/evaluate.py`](tools/evaluate.py) (`--deascii` ile karakter düzeltme).
 

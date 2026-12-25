@@ -6,16 +6,22 @@
  *   turkce-kit isle yorumlar.csv -c yorum --op kok
  */
 import { readFileSync } from "node:fs";
-import { ALIASES, OPS, formatCount, getOp, processFile, splitSpec } from "./dataset.js";
+import { ALIASES, OPS, dedupeFile, formatCount, getOp, processFile, profileFile, splitSpec, tenths } from "./dataset.js";
 import { SUFFIXES, addSuffix } from "./morph.js";
 
-const VERSION = "0.2.2";
+const VERSION = "0.3.0";
 
-const HELP = "kullanım: turkce-kit KOMUT [METİN...]\n\nTürkçe metin araçları. Her komutun Türkçe adı da çalışır (parantez içinde);\nTürkçe karakter yazmak gerekmez: duzelt = düzelt, kok = kök.\n\nMetin komutları (metin verilmezse satır satır girdi okunur, -d DOSYA ile dosyadan):\n  deascii (duzelt)     Türkçe karakterleri düzeltir: cok guzel -> çok güzel\n  lemma (kok)          kelimeleri köklerine indirir: kitaplarımızı -> kitap\n  segment (ekler)      kelimeleri kök ve eklerine ayırır: ev+ler+imiz+de\n  mask (kvkk)          kişisel verileri maskeler: TCKN, IBAN, telefon, e-posta...\n  syllables (hece)     hecelere ayırır: ki-tap-lar\n  suffix (ek)          kelimeye ek ekler: turkce-kit ek Ankara yonelme -> Ankara'ya\n  ...ve diğer bütün işlemler: yaziya, tutar, tc, vergi, iban, telefon, plaka,\n     kucuk, buyuk, baslik, ascii, slug (liste: turkce-kit islemler)\n\nDosya komutları (CSV, TSV, JSONL, Parquet; .gz de olur):\n  process (isle) DOSYA -c SÜTUN --op İŞLEM [-o ÇIKTI]\n                       çıktı verilmezse DOSYA_islenmis.csv gibi yanına yazılır\n  ops (islemler)       --op ile kullanılabilecek işlemleri listeler\n\nDiğer:\n  help (yardim)        bu yardımı gösterir; turkce-kit isle --help: dosya seçenekleri\n  --version (surum)    sürümü gösterir\n\nÖrnekler:\n  turkce-kit duzelt \"Cok guzel bir gun gecirdik\"\n  turkce-kit kok \"Kitaplarımızı okuyamadık\"\n  turkce-kit yaziya 1234\n  turkce-kit tc 10000000146\n  turkce-kit isle yorumlar.csv -c yorum --op duzelt,kvkk\n  turkce-kit isle musteriler.csv -c ad --op ek:yonelme -c tc --op tc\n\nKomut bulunamıyorsa (Windows): python -m turkce_kit KOMUT ...\n";
+const HELP = "kullanım: turkce-kit KOMUT [METİN...]\n\nTürkçe metin araçları. Her komutun Türkçe adı da çalışır (parantez içinde);\nTürkçe karakter yazmak gerekmez: duzelt = düzelt, kok = kök.\n\nMetin komutları (metin verilmezse satır satır girdi okunur, -d DOSYA ile dosyadan):\n  deascii (duzelt)     Türkçe karakterleri düzeltir: cok guzel -> çok güzel\n  lemma (kok)          kelimeleri köklerine indirir: kitaplarımızı -> kitap\n  segment (ekler)      kelimeleri kök ve eklerine ayırır: ev+ler+imiz+de\n  mask (kvkk)          kişisel verileri maskeler: TCKN, IBAN, telefon, e-posta...\n  syllables (hece)     hecelere ayırır: ki-tap-lar\n  suffix (ek)          kelimeye ek ekler: turkce-kit ek Ankara yonelme -> Ankara'ya\n  sentences (cumle)    cümlelere böler (Dr., vb., 3. sınıf gibi yerlerden bölmez)\n  clean (temizle)      harf biçimi, tırnak ve boşlukları düzeltir; temizle:url+kullanici+emoji siler\n  to_number (sayiya)   yazıyı sayıya çevirir: bin iki yüz -> 1200\n  date (tarih)         tarihi çevirir: 25 Aralık 2026 -> 2026-12-25 (tarih:uzun, tarih:kisa)\n  words (kelime)       kelimelere böler; stopwords (gereksiz): ve, bir, bu gibi kelimeleri atar\n  ...ve diğer bütün işlemler: yaziya, tutar, tc, vergi, iban, telefon, plaka,\n     kucuk, buyuk, baslik, ascii, slug (liste: turkce-kit islemler)\n\nDosya komutları (CSV, TSV, JSONL, Parquet; .gz de olur):\n  process (isle) DOSYA -c SÜTUN --op İŞLEM [-o ÇIKTI]\n                       çıktı verilmezse DOSYA_islenmis.csv gibi yanına yazılır\n  dedupe (tekrar) DOSYA -c SÜTUN [-o ÇIKTI]\n                       tekrar eden satırları atar (\"Cok guzel\" = \"Çok güzel!\")\n  profile (ozet) DOSYA [-c SÜTUN]\n                       sütunların özeti: boş, tekrar, uzunluk, eksik Türkçe karakter, kişisel veri\n  ops (islemler)       --op ile kullanılabilecek işlemleri listeler\n\nDiğer:\n  help (yardim)        bu yardımı gösterir; turkce-kit isle --help: dosya seçenekleri\n  --version (surum)    sürümü gösterir\n\nÖrnekler:\n  turkce-kit duzelt \"Cok guzel bir gun gecirdik\"\n  turkce-kit kok \"Kitaplarımızı okuyamadık\"\n  turkce-kit yaziya 1234\n  turkce-kit tc 10000000146\n  turkce-kit isle yorumlar.csv -c yorum --op duzelt,kvkk\n  turkce-kit isle musteriler.csv -c ad --op ek:yonelme -c tc --op tc\n  turkce-kit ozet yorumlar.csv\n  turkce-kit tekrar yorumlar.csv -c yorum\n\nKomut bulunamıyorsa (Windows): python -m turkce_kit KOMUT ...\n";
 
 const PROCESS_HELP = "kullanım: turkce-kit process DOSYA -c SÜTUN --op İŞLEM [-o ÇIKTI] [seçenekler]\n(Türkçe: turkce-kit isle ...)\n\nCSV/TSV/JSONL/Parquet dosyasındaki sütunları satır satır işler; büyük dosyalar belleğe alınmaz.\n\n  DOSYA                 girdi dosyası (- = standart girdi); .gz sıkıştırma desteklenir\n  -c, --column SÜTUN    işlenecek sütun başlığı (birden çok verilebilir)\n  --op İŞLEM            işlem; kendinden önceki sütunlara uygulanır. Virgülle birden çok:\n                        --op duzelt,kvkk (liste: turkce-kit islemler)\n  -o, --output ÇIKTI    çıktı dosyası (- = ekrana). Verilmezse: DOSYA_islenmis.uzantı\n  --in-place            yeni sütun eklemek yerine sütunun kendisini değiştir\n  --format BİÇİM        csv | tsv | jsonl | parquet (varsayılan: uzantıdan)\n  --encoding KODLAMA    girdi kodlaması (varsayılan: UTF-8, olmazsa Windows-1254)\n  --delimiter AYRAÇ     CSV ayracı (varsayılan: otomatik)\n  --bom                 çıktıya UTF-8 BOM ekle (Excel'de Türkçe karakterler için)\n  --workers N           paralel işçi sayısı (yalnız Python; varsayılan: 1)\n  --limit N             yalnızca ilk N satırı işle (deneme için)\n  -q, --quiet           ilerleme bilgisi yazma\n\nHer --op, kendinden önce yazılan -c sütun(lar)ına uygulanır:\n  -c yorum --op kok --op ekler -c ad --op ek:yonelme\n  -> yorum_lemma, yorum_segment, ad_suffix_yonelme sütunları eklenir\n\nÖrnekler:\n  turkce-kit isle yorumlar.csv -c yorum --op kok\n  turkce-kit isle yorumlar.csv -o temiz.csv -c yorum --op duzelt,kvkk\n  turkce-kit isle veri.jsonl.gz -c metin --op ekler --workers 8\n";
 
+const DEDUPE_HELP = "kullanım: turkce-kit dedupe DOSYA -c SÜTUN [-o ÇIKTI] [seçenekler]\n(Türkçe: turkce-kit tekrar ...)\n\nSeçilen sütun(lar)ı tekrar eden satırları atar; ilk geçen satır kalır. Büyük/küçük harf, eksik\nTürkçe karakter, noktalama ve boşluk farkları yok sayılır: \"Cok guzel\" = \"Çok güzel!\"\nHücreleri boş olan satırlar tekrar sayılmaz.\n\n  DOSYA                 CSV, TSV, JSONL ya da Parquet dosyası (- = standart girdi); .gz olabilir\n  -c, --column SÜTUN    bakılacak sütun; birden çok verilirse hepsi aynı olan satırlar tekrar sayılır\n  -o, --output ÇIKTI    çıktı dosyası (- = ekrana). Verilmezse: DOSYA_tekrarsiz.uzantı\n  --exact (--tam)       yalnızca harfi harfine aynı olanları tekrar say\n  --mark (--isaretle)   satırları atma; duplicate_of sütununa ilk geçtiği satırın numarasını yaz\n  --format, --encoding, --delimiter, --bom, -q: turkce-kit isle --help ile aynı\n\nÖrnekler:\n  turkce-kit tekrar yorumlar.csv -c yorum\n  turkce-kit tekrar yorumlar.csv -c yorum --isaretle -o isaretli.csv\n";
+
+const PROFILE_HELP = "kullanım: turkce-kit profile DOSYA [-c SÜTUN] [seçenekler]\n(Türkçe: turkce-kit ozet ...)\n\nSütunları özetler; dosyayı değiştirmez. -c verilmezse bütün sütunlara bakılır.\n\n  DOSYA                 CSV, TSV, JSONL ya da Parquet dosyası (- = standart girdi); .gz olabilir\n  -c, --column SÜTUN    özetlenecek sütun (birden çok verilebilir)\n  --json                sonucu JSON olarak yaz\n  --limit N             yalnızca ilk N satıra bak\n  --format, --encoding, --delimiter, -q: turkce-kit isle --help ile aynı\n\nÖrnekler:\n  turkce-kit ozet yorumlar.csv\n  turkce-kit ozet yorumlar.csv -c yorum --json\n";
+
 const PROCESS = new Set(["process", "isle", "işle"]);
+const DEDUPE = new Set(["dedupe", "tekrar", "tekrarlar"]);
+const PROFILE = new Set(["profile", "ozet", "özet"]);
 const OPS_CMD = new Set(["ops", "islemler", "işlemler"]);
 const HELP_CMD = new Set(["-h", "--help", "help", "yardim", "yardım"]);
 const VERSION_CMD = new Set(["-v", "--version", "version", "surum", "sürüm"]);
@@ -23,7 +29,7 @@ const VERSION_CMD = new Set(["-v", "--version", "version", "surum", "sürüm"]);
 class CliError extends Error {}
 
 /** yorumlar.csv -> yorumlar_islenmis.csv; veri.jsonl.gz -> veri_islenmis.jsonl.gz */
-export function defaultOutput(path: string): string {
+export function defaultOutput(path: string, suffix = "_islenmis"): string {
   if (path === "-") return "-";
   const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
   const head = path.slice(0, cut + 1);
@@ -32,7 +38,7 @@ export function defaultOutput(path: string): string {
   const base = gz ? name.slice(0, -3) : name;
   const dot = base.lastIndexOf(".");
   const [stem, ext] = dot > 0 ? [base.slice(0, dot), base.slice(dot + 1)] : [base, ""];
-  return head + `${stem}_islenmis` + (ext ? `.${ext}` : "") + (gz ? name.slice(-3) : "");
+  return head + `${stem}${suffix}` + (ext ? `.${ext}` : "") + (gz ? name.slice(-3) : "");
 }
 
 interface ProcessArgs {
@@ -120,9 +126,98 @@ async function processCommand(args: string[]): Promise<number> {
   });
   if (!quiet) {
     let msg = `✓ ${formatCount(stats.rows)} satır, ${((Date.now() - t) / 1000).toFixed(1).replace(".", ",")} sn`;
-    if (stats.errors) msg += ` — ${formatCount(stats.errors)} hücre işlenemedi ve boş bırakıldı`;
+    if (stats.errors) msg += ` — ${formatCount(stats.errors)} hücre işlenemedi ve ${o["in-place"] ? "olduğu gibi" : "boş"} bırakıldı`;
     process.stderr.write(msg + (output !== "-" ? ` → ${output}` : "") + "\n");
   }
+  return 0;
+}
+
+type Values = Record<string, string>;
+
+/** dedupe ve profile için argümanlar. */
+function parseFileArgs(args: string[], values: Values, flags: Values, command: string) {
+  const o: Record<string, string | undefined> = {};
+  const on = new Set<string>();
+  const columns: string[] = [];
+  let input: string | undefined;
+  const has = (m: Values, k: string) => Object.prototype.hasOwnProperty.call(m, k);
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!;
+    if (a === "-c" || a === "--column" || has(values, a)) {
+      if (++i >= args.length) throw new CliError(`${a} bir değer ister`);
+      if (has(values, a)) o[values[a]!] = args[i]!;
+      else columns.push(args[i]!);
+    } else if (has(flags, a)) on.add(flags[a]!);
+    else if (a.startsWith("-") && a !== "-") throw new CliError(`bilinmeyen seçenek: ${a} (seçenekler: turkce-kit ${command} --help)`);
+    else if (input === undefined) input = a;
+    else throw new CliError(`fazladan argüman: ${a}`);
+  }
+  if (input === undefined) throw new CliError(`girdi dosyası verin. Örnek: turkce-kit ${command} yorumlar.csv -c yorum`);
+  if (o.format !== undefined && !["csv", "tsv", "jsonl", "parquet"].includes(o.format)) {
+    throw new CliError(`--format csv, tsv, jsonl ya da parquet olmalı: ${o.format}`);
+  }
+  if (o.format === "parquet") throw new CliError("Parquet yalnız Python sürümünde desteklenir");
+  return { input, columns, o, on, format: o.format as "csv" | "tsv" | "jsonl" | undefined };
+}
+
+const FILE_VALUES: Values = { "--format": "format", "--encoding": "encoding", "--delimiter": "delimiter" };
+const FILE_FLAGS: Values = { "-q": "quiet", "--quiet": "quiet" };
+
+async function dedupeCommand(args: string[]): Promise<number> {
+  if (args.includes("-h") || args.includes("--help")) {
+    process.stdout.write(DEDUPE_HELP);
+    return 0;
+  }
+  const { input, columns, o, on, format } = parseFileArgs(args, { ...FILE_VALUES, "-o": "output", "--output": "output" },
+    { ...FILE_FLAGS, "--exact": "exact", "--tam": "exact", "--mark": "mark", "--isaretle": "mark", "--bom": "bom" }, "tekrar");
+  if (!columns.length) throw new CliError("-c SÜTUN verin. Örnek: turkce-kit tekrar yorumlar.csv -c yorum");
+  const mark = on.has("mark");
+  const output = o.output || defaultOutput(input, mark ? "_isaretli" : "_tekrarsiz");
+  const stats = await dedupeFile(input, output, {
+    columns, mark, format, exact: on.has("exact"), bom: on.has("bom"), encoding: o.encoding, delimiter: o.delimiter, quiet: on.has("quiet"),
+  });
+  if (!on.has("quiet")) {
+    process.stderr.write(`✓ ${formatCount(stats.rows)} satırdan ${formatCount(stats.duplicates)} tekrar ${mark ? "işaretlendi" : "atıldı"}`
+      + (output !== "-" ? ` → ${output}` : "") + "\n");
+  }
+  return 0;
+}
+
+const PII_NAMES: Values = { email: "e-posta", iban: "IBAN", card: "kart", tckn: "TCKN", phone: "telefon", plate: "plaka", vkn: "VKN" };
+
+function decimal(x: number): string {
+  const [whole, frac] = String(x).split(".") as [string, string?];
+  return formatCount(Number(whole)) + (frac ? `,${frac}` : "");
+}
+
+async function profileCommand(args: string[]): Promise<number> {
+  if (args.includes("-h") || args.includes("--help")) {
+    process.stdout.write(PROFILE_HELP);
+    return 0;
+  }
+  const { input, columns, o, on, format } = parseFileArgs(args, { ...FILE_VALUES, "--limit": "limit" }, { ...FILE_FLAGS, "--json": "json" }, "ozet");
+  if (o.limit !== undefined && !/^[0-9]+$/.test(o.limit)) throw new CliError(`--limit bir sayı ister: ${o.limit}`);
+  const r = await profileFile(input, {
+    columns, format, encoding: o.encoding, delimiter: o.delimiter, limit: o.limit === undefined ? undefined : Number(o.limit), quiet: on.has("quiet"),
+  });
+  if (on.has("json")) {
+    process.stdout.write(JSON.stringify(r, null, 2) + "\n");
+    return 0;
+  }
+  let s = `${formatCount(r.rows)} satır, ${r.columns.length} sütun\n`;
+  for (const c of r.columns) {
+    const n = c.filled;
+    const share = (x: number) => (x ? `${formatCount(x)} (%${decimal(tenths(x * 100, n))})` : "0");
+    s += `\n${c.column}\n  dolu: ${formatCount(n)}, boş: ${formatCount(c.empty)}\n`;
+    if (!n) continue;
+    const kinds = Object.entries(c.pii).map(([k, v]) => `${PII_NAMES[k]} ${formatCount(v)}`).join(", ");
+    s += `  tekrar: ${share(c.duplicates)}\n`
+      + `  uzunluk: ortalama ${decimal(c.avg_length)} karakter (en az ${formatCount(c.min_length)},`
+      + ` en çok ${formatCount(c.max_length)}), ${decimal(c.avg_words)} kelime\n`
+      + `  Türkçe karakteri eksik: ${share(c.missing_turkish)}\n`
+      + `  kişisel veri: ${share(c.pii_rows)}${kinds ? `: ${kinds}` : ""}\n`;
+  }
+  process.stdout.write(s);
   return 0;
 }
 
@@ -222,6 +317,8 @@ async function run(argv: string[]): Promise<number> {
     return 0;
   }
   if (PROCESS.has(low)) return processCommand(args);
+  if (DEDUPE.has(low)) return dedupeCommand(args);
+  if (PROFILE.has(low)) return profileCommand(args);
   if (OPS_CMD.has(low)) return opsCommand();
   let name: string;
   let arg: string | null;

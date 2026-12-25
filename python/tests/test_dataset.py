@@ -1,6 +1,7 @@
 """Dataset katmanı ve komut satırı testleri. spec/fixtures içindeki beklenen çıktılar TypeScript
 sürümünde de aynen kullanılır."""
 
+import gzip
 import csv
 import io
 import json
@@ -115,7 +116,7 @@ _CLI_CASES = json.loads((ROOT / "spec" / "cli_cases.json").read_text("utf-8"))
 def test_cli_cases(case, capsys, monkeypatch):
     import io
 
-    monkeypatch.setattr("sys.stdin", io.StringIO(case.get("stdin", "")))
+    monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO(case.get("stdin", "").encode("utf-8")), encoding="utf-8"))
     code = cli.main(case["args"])
     assert (capsys.readouterr().out, code) == (case["stdout"], case["code"])
 
@@ -173,3 +174,48 @@ def test_cli_reads_windows_1254_file(tmp_path, capsys):
     f.write_bytes("cok güzel".encode("cp1254"))
     assert cli.main(["duzelt", "-d", str(f)]) == 0
     assert capsys.readouterr().out == "çok güzel\n"
+
+
+def test_dedupe_and_profile_api(tmp_path):
+    from turkce_kit.dataset import dedupe_file, profile_file
+
+    src = tmp_path / "a.csv"
+    src.write_text("id,m\n1,Cok guzel\n2,Çok güzel!\n3,\n4,\n", "utf-8")
+    out = tmp_path / "o.csv.gz"
+    assert dedupe_file(str(src), str(out), ["m"]) == {"rows": 4, "duplicates": 1}
+    assert gzip.decompress(out.read_bytes()).decode() == "id,m\n1,Cok guzel\n3,\n4,\n"
+    with pytest.raises(ValueError, match="aynı olamaz"):
+        dedupe_file(str(src), str(src), ["m"])
+    with pytest.raises(ValueError, match="Sütun bulunamadı"):
+        dedupe_file(str(src), str(tmp_path / "x.csv"), ["yok"])
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["a.csv", "o.csv.gz"]
+    assert profile_file(str(src), ["m"])["columns"][0]["duplicates"] == 1
+    assert profile_file(str(src))["rows"] == 4
+
+
+def test_parquet_null_chunks_and_empty(tmp_path):
+    pa = pytest.importorskip("pyarrow")
+    import pyarrow.parquet as pq
+
+    from turkce_kit.dataset import dedupe_file, process_file, profile_file
+
+    src, out = str(tmp_path / "a.parquet"), str(tmp_path / "o.parquet")
+    table = pa.table({"m": [None] * 5 + ["Cok guzel", "Çok güzel"], "n": list(range(7)), "l": [[1]] * 7})
+    pq.write_table(table, src)
+    process_file(src, out, ["m", "n"], ["lemma"], chunk_size=2)  # ilk parçalar tamamen boş
+    assert pq.read_table(out)["m_lemma"].to_pylist()[-1] == "çok güzel"
+    process_file(src, out, ["n", "l"], ["date"], in_place=True, chunk_size=2)
+    assert pq.read_table(out)["l"].to_pylist() == [[1]] * 7
+    assert dedupe_file(src, out, ["m"], mark=True) == {"rows": 7, "duplicates": 1}
+    assert pq.read_table(out)["duplicate_of"].to_pylist() == [None] * 6 + [6]
+    assert profile_file(src, ["m"])["columns"][0]["empty"] == 5
+    pq.write_table(table.slice(0, 0), src)
+    assert process_file(src, out, ["m"], ["lemma"])["rows"] == 0
+    assert pq.read_table(out).column_names == ["m", "n", "l", "m_lemma"]
+
+
+def test_in_place_message(tmp_path, capsys):
+    src = tmp_path / "a.csv"
+    src.write_text("t\nabc\n", "utf-8")
+    cli.main(["isle", str(src), "-c", "t", "--op", "tutar", "--in-place"])
+    assert "olduğu gibi bırakıldı" in capsys.readouterr().err

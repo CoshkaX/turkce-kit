@@ -8,16 +8,24 @@
  */
 import { createReadStream, createWriteStream, existsSync, renameSync, statSync, unlinkSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { createHash } from "node:crypto";
 import { createGunzip, createGzip } from "node:zlib";
 import type { Readable, Writable } from "node:stream";
 import { TextDecoder } from "node:util";
 import { lower, title, upper } from "./case.js";
+import { WS, trimWs } from "./chars.js";
+import { cleanText, type CleanOptions } from "./clean.js";
+import { dateStyle, formatDate } from "./dates.js";
+import { dedupeKey } from "./dedupe.js";
 import { addSuffix, deasciify, lemmatizeText, segmentText } from "./morph.js";
-import { maskPii } from "./pii.js";
+import { currencyCode, toNumberText } from "./parse-numbers.js";
+import { PII_TYPES, findPii, maskPii } from "./pii.js";
+import { splitSentences } from "./sentences.js";
 import { hyphenate } from "./syllable.js";
 import { amountToWords, numberToWords } from "./numbers.js";
 import { slugify, toAscii } from "./text.js";
 import { formatIban, isValidTckn, isValidVkn, normalizePhone, normalizePlate } from "./validators.js";
+import { removeStopwords, words } from "./words.js";
 
 export type OpFn = (value: string) => string | boolean | null;
 
@@ -39,6 +47,35 @@ function numberWordsOp(v: string): string {
   const s = v.trim().replace(/ /g, "");
   if (!/^[+-]?([0-9]+|[0-9]{1,3}(\.[0-9]{3})+)$/.test(s)) throw new RangeError("Geçersiz tam sayı");
   return numberToWords(BigInt(s.replace(/\./g, "")));
+}
+
+const CLEAN_OPTIONS = new Map<string, keyof CleanOptions>([
+  ["url", "urls"], ["urls", "urls"], ["link", "urls"], ["mention", "mentions"], ["mentions", "mentions"], ["kullanici", "mentions"],
+  ["emoji", "emojis"], ["emojis", "emojis"], ["teksatir", "singleLine"], ["line", "singleLine"],
+]);
+
+function cleanOp(arg: string | null): OpFn {
+  const chosen: CleanOptions = {};
+  for (const part of (arg ?? "").replace(/,/g, "+").split("+")) {
+    const key = toAscii(lower(part.trim())).replace(/[-_]/g, "");
+    if (!key) continue;
+    if (key === "hepsi" || key === "all") Object.assign(chosen, { urls: true, mentions: true, emojis: true, singleLine: true });
+    else if (CLEAN_OPTIONS.has(key)) chosen[CLEAN_OPTIONS.get(key)!] = true;
+    else {
+      throw new RangeError(`Bilinmeyen temizleme seçeneği: ${JSON.stringify(part)}. Desteklenenler: url, kullanici, emoji, teksatir, hepsi`);
+    }
+  }
+  return (v) => cleanText(v, chosen);
+}
+
+function dateOp(arg: string | null): OpFn {
+  const style = dateStyle(arg || "iso"); // geçersiz biçimi baştan yakala
+  return (v) => formatDate(v, style);
+}
+
+function toNumberOp(arg: string | null): OpFn {
+  const code = currencyCode(arg || "TRY");
+  return (v) => toNumberText(v, code);
 }
 
 /** İşlem adı -> [açıklama, fabrika(arg)] */
@@ -63,6 +100,18 @@ export const OPS: Record<string, [string, (arg: string | null) => OpFn]> = {
   iban: ["IBAN'ı biçimlendirir, geçersizse boş", () => formatIban],
   phone: ["Telefonu +90... biçimine getirir, geçersizse boş", () => normalizePhone],
   plate: ["Plakayı '34 ABC 123' biçimine getirir, geçersizse boş", () => normalizePlate],
+  sentences: ["Cümlelere böler, her cümle ayrı satırda (ayraç: 'sentences:|')",
+    (a) => (v) => splitSentences(v).join(a || "\n")],
+  clean: ["Metni düzene sokar: harf biçimi, kesme işareti, tırnak, boşluk (silmek için clean:url+kullanici+emoji, tek satır için clean:teksatir)",
+    cleanOp],
+  to_number: ["Yazıyı sayıya çevirir: 'bin iki yüz' -> '1200', 'yüz lira elli kuruş' -> '100.50' (to_number:USD)",
+    toNumberOp],
+  date: ["Tarihi YYYY-AA-GG yapar: '25 Aralık 2026' -> '2026-12-25', tarih değilse boş (date:uzun, date:kisa, date:tam)",
+    dateOp],
+  words: ["Kelimelere böler, noktalamayı atar (ayraç: 'words:|')",
+    (a) => (v) => words(v).join(a || " ")],
+  stopwords: ["Gereksiz kelimeleri atar: 'Bu kitap çok güzel' -> 'kitap güzel'",
+    () => (v) => removeStopwords(v)],
 };
 
 export const ALIASES: Record<string, string> = {
@@ -73,6 +122,9 @@ export const ALIASES: Record<string, string> = {
   "yazıya": "number_words", tutar: "amount_words", telefon: "phone", plaka: "plate",
   tc: "tckn", kimlik: "tckn", vergi: "vkn", sayi: "number_words", "sayı": "number_words",
   ingilizce: "ascii", link: "slug",
+  cumle: "sentences", "cümle": "sentences", cumleler: "sentences", "cümleler": "sentences", temizle: "clean",
+  sayiya: "to_number", "sayıya": "to_number", tarih: "date", kelime: "words", kelimeler: "words",
+  gereksiz: "stopwords",
 };
 // Türkçe karakter yazmadan da: duzelt, kok, kucuk... (ve büyük harfle: KÖK)
 const ALIASES_ASCII: Record<string, string> = Object.fromEntries(Object.entries(ALIASES).map(([k, v]) => [toAscii(k), v]));
@@ -97,7 +149,7 @@ export function getOp(spec: string): OpFn {
 
 function columnName(column: string, spec: string): string {
   const [name, arg] = splitSpec(spec);
-  if (arg && (name === "suffix" || name === "amount_words" || name === "mask")) return `${column}_${name}_${arg.replace(/[+,]/g, "_")}`;
+  if (arg && ["suffix", "amount_words", "mask", "to_number", "date"].includes(name)) return `${column}_${name}_${arg.replace(/[+,]/g, "_")}`;
   return `${column}_${name}`;
 }
 
@@ -369,16 +421,11 @@ class Progress {
 // İşleme
 // ---------------------------------------------------------------------------
 
-/**
- * Bir dosyadaki sütunlara işlemleri uygular ve sonucu yeni dosyaya yazar.
- * Biçim uzantıdan anlaşılır (`.csv`, `.tsv`, `.jsonl`, `.gz` sıkıştırma dahil).
- * İşlenemeyen hücreler (ör. geçersiz tutar) boş bırakılır ve `errors` içinde sayılır; `inPlace` ile
- * olduğu gibi kalır.
- */
-export async function processFile(inputPath: string, outputPath: string, options: ProcessOptions): Promise<{ rows: number; errors: number }> {
-  const p = plan(options);
-  const inFmt = options.format ?? (inputPath !== "-" ? detectFormat(inputPath) : "csv");
-  const outFmt = options.format ?? (outputPath !== "-" ? detectFormat(outputPath) : inFmt);
+type Format = "csv" | "tsv" | "jsonl";
+
+function resolveFormats(inputPath: string, outputPath: string, format?: Format): [Format, Format] {
+  const inFmt = format ?? (inputPath !== "-" ? detectFormat(inputPath) : "csv");
+  const outFmt = format ?? (outputPath !== "-" ? detectFormat(outputPath) : inFmt);
   if (inFmt !== outFmt && !(inFmt !== "jsonl" && outFmt !== "jsonl")) {
     throw new RangeError("Girdi ve çıktı aynı türde olmalı (CSV/TSV veya JSONL).");
   }
@@ -389,10 +436,14 @@ export async function processFile(inputPath: string, outputPath: string, options
       throw new RangeError("Çıktı dosyası girdi dosyasıyla aynı olamaz (girdi silinirdi). Başka bir -o adı verin.");
     }
   }
-  const progress = new Progress(options.quiet ?? true);
-  const errors = { n: 0 };
-  // Önce geçici dosyaya yazılır, bitince adı değiştirilir: hata olursa yarım dosya kalmaz,
-  // aynı adlı eski bir çıktı da bozulmaz.
+  return [inFmt, outFmt];
+}
+
+/**
+ * Önce geçici dosyaya yazdırır, bitince adını değiştirir: hata olursa yarım dosya kalmaz,
+ * aynı adlı eski bir çıktı da bozulmaz.
+ */
+async function atomic(outputPath: string, body: (out: Writable) => Promise<void>): Promise<void> {
   let work = outputPath;
   if (outputPath !== "-") {
     const base = basename(outputPath);
@@ -401,51 +452,83 @@ export async function processFile(inputPath: string, outputPath: string, options
   }
   const out = openOut(work);
   let ok = false;
+  try {
+    await body(out.stream);
+    ok = true;
+  } finally {
+    await out.end();
+    if (work !== "-") {
+      if (ok) renameSync(work, outputPath);
+      else if (existsSync(work)) unlinkSync(work);
+    }
+  }
+}
+
+/** Boş olmayan satırlar (kırpılmış). */
+async function* jsonLines(chunks: AsyncIterable<string>): AsyncGenerator<string> {
+  let buf = "";
+  for await (const text of chunks) {
+    buf += text;
+    const parts = buf.split(/\r\n|\r|\n/);
+    buf = parts.pop()!;
+    // "\r" parça sonunda kaldıysa ardından "\n" gelebilir; Python ile aynı bölme için tut
+    if (text.endsWith("\r")) buf = parts.pop()! + "\r";
+    for (const line of parts) if (line.trim()) yield line.trim();
+  }
+  if (buf.trim()) yield buf.trim();
+}
+
+function checkColumns(columns: string[], names: string[]): void {
+  const missing = columns.filter((c) => !names.includes(c));
+  if (missing.length) throw new RangeError(`Sütun bulunamadı: ${missing.join(", ")}. Dosyadaki sütunlar: ${names.join(", ")}`);
+}
+
+/** Başlığı okur, sütunların başlıkta olduğunu denetler. */
+async function openCsv(chunks: AsyncGenerator<string>, inFmt: Format, delim: string | undefined, columns: string[]) {
+  const [first, rest] = await peekFirstLine(chunks);
+  const delimiter = delim ?? (inFmt === "tsv" ? "\t" : sniffDelimiter(first));
+  const reader = parseCsv(rest, delimiter);
+  const h = await reader.next();
+  if (h.done || !h.value.length) throw new RangeError("Dosya boş.");
+  const header = h.value;
+  if (header[0]!.startsWith("\ufeff")) header[0] = header[0]!.slice(1);
+  checkColumns(columns, header);
+  return { reader, header, delimiter };
+}
+
+/**
+ * Bir dosyadaki sütunlara işlemleri uygular ve sonucu yeni dosyaya yazar.
+ * Biçim uzantıdan anlaşılır (`.csv`, `.tsv`, `.jsonl`, `.gz` sıkıştırma dahil).
+ * İşlenemeyen hücreler (ör. geçersiz tutar) boş bırakılır ve `errors` içinde sayılır; `inPlace` ile
+ * olduğu gibi kalır.
+ */
+export async function processFile(inputPath: string, outputPath: string, options: ProcessOptions): Promise<{ rows: number; errors: number }> {
+  const p = plan(options);
+  const [inFmt, outFmt] = resolveFormats(inputPath, outputPath, options.format);
+  const progress = new Progress(options.quiet ?? true);
+  const errors = { n: 0 };
   let rows = 0;
   const limit = options.limit ?? Infinity;
   const chunks = decodeStream(openIn(inputPath), options.encoding);
-  try {
+  await atomic(outputPath, async (out) => {
     if (inFmt === "jsonl") {
-      let buf = "";
-      const handle = async (line: string) => {
-        const res = processJsonLine(line, p, errors);
-        if (res !== null) {
-          await write(out.stream, res + "\n");
-          rows++;
-          if (rows % 2000 === 0) progress.add(2000);
-        }
-      };
-      outer: for await (const text of chunks) {
-        buf += text;
-        const parts = buf.split(/\r\n|\r|\n/);
-        buf = parts.pop()!;
-        // "\r" parça sonunda kaldıysa ardından "\n" gelebilir; Python ile aynı bölme için tut
-        if (text.endsWith("\r")) {
-          buf = parts.pop()! + "\r";
-        }
-        for (const line of parts) {
-          if (rows >= limit) break outer;
-          await handle(line);
-        }
+      for await (const line of jsonLines(chunks)) {
+        if (rows >= limit) break;
+        await write(out, processJsonLine(line, p, errors) + "\n");
+        rows++;
+        if (rows % 2000 === 0) progress.add(2000);
       }
-      if (buf && rows < limit) await handle(buf.replace(/\r$/, ""));
     } else {
-      const [first, rest] = await peekFirstLine(chunks);
-      const delimiter = options.delimiter ?? (inFmt === "tsv" ? "\t" : sniffDelimiter(first));
+      const { reader, header, delimiter } = await openCsv(chunks, inFmt, options.delimiter, p.columns);
       const outDelim = outFmt === "tsv" ? "\t" : inFmt === "csv" ? delimiter : ",";
-      const reader = parseCsv(rest, delimiter);
-      const h = await reader.next();
-      if (h.done) throw new RangeError("Dosya boş.");
-      const header = h.value;
-      if (header.length && header[0]!.startsWith("﻿")) header[0] = header[0]!.slice(1);
-      const missing = p.columns.filter((c) => !header.includes(c));
-      if (missing.length) throw new RangeError(`Sütun bulunamadı: ${missing.join(", ")}. Dosyadaki sütunlar: ${header.join(", ")}`);
       const idx = p.targets.map((t) => header.indexOf(t.column));
-      if (options.bom) await write(out.stream, "﻿");
-      await write(out.stream, csvLine([...header, ...(p.inPlace ? [] : p.targets.map((t) => t.target))], outDelim));
+      if (options.bom) await write(out, "﻿");
+      await write(out, csvLine([...header, ...(p.inPlace ? [] : p.targets.map((t) => t.target))], outDelim));
       for await (const row of reader) {
         if (rows >= limit) break;
         const next = [...row];
+        // eksik hücreli satırda sonuç yanlış sütuna kaymasın
+        while (!p.inPlace && next.length < header.length) next.push("");
         const extra: string[] = [];
         p.targets.forEach((t, k) => {
           const ci = idx[k]!;
@@ -455,19 +538,12 @@ export async function processFile(inputPath: string, outputPath: string, options
             if (ci < next.length && res !== null) next[ci] = csvCell(res);
           } else extra.push(csvCell(res));
         });
-        await write(out.stream, csvLine([...next, ...extra], outDelim));
+        await write(out, csvLine([...next, ...extra], outDelim));
         rows++;
         if (rows % 2000 === 0) progress.add(2000);
       }
     }
-    ok = true;
-  } finally {
-    await out.end();
-    if (work !== "-") {
-      if (ok) renameSync(work, outputPath);
-      else if (existsSync(work)) unlinkSync(work);
-    }
-  }
+  });
   progress.done();
   return { rows, errors: errors.n };
 }
@@ -531,20 +607,33 @@ function rebuild(text: string, results: [string, unknown][]): string {
   return "{" + ms.map(([kr, , vr]) => kr + ":" + vr).join(",") + "}";
 }
 
-function processJsonLine(line: string, p: ReturnType<typeof plan>, errors: { n: number }): string | null {
-  const stripped = line.trim();
-  if (!stripped) return null;
+function parseLine(line: string): Record<string, unknown> {
   let obj: unknown;
   try {
-    obj = JSON.parse(stripped);
+    obj = JSON.parse(line);
   } catch {
-    throw new RangeError(`Geçersiz JSON satırı: ${JSON.stringify(stripped.slice(0, 60))}`);
+    throw new RangeError(`Geçersiz JSON satırı: ${JSON.stringify(line.slice(0, 60))}`);
   }
   if (obj === null || typeof obj !== "object" || Array.isArray(obj)) throw new RangeError("JSONL satırları nesne ({...}) olmalı");
-  const rec = obj as Record<string, unknown>;
+  return obj as Record<string, unknown>;
+}
+
+/** Alanın değeri; 2^53'ten büyük tam sayılar yuvarlanmasın diye dosyadaki yazımıyla döner. */
+function field(rec: Record<string, unknown>, name: string, line: string): unknown {
+  if (!own(rec, name)) return null;
+  const v = rec[name];
+  if (typeof v === "number" && Number.isInteger(v) && !Number.isSafeInteger(v)) {
+    const raw = members(line).filter(([, k]) => k === name).pop()?.[2];
+    if (raw && /^-?[0-9]+$/.test(raw)) return raw;
+  }
+  return v;
+}
+
+function processJsonLine(stripped: string, p: ReturnType<typeof plan>, errors: { n: number }): string {
+  const rec = parseLine(stripped);
   const results: [string, unknown][] = [];
   for (const t of p.targets) {
-    const res = apply(t.fn, own(rec, t.column) ? rec[t.column] : null, errors);
+    const res = apply(t.fn, field(rec, t.column, stripped), errors);
     if (p.inPlace && res === null) continue; // olmayan, boş ya da işlenemeyen alan olduğu gibi kalır
     results.push([t.target, res]);
   }
@@ -556,6 +645,220 @@ function processJsonLine(line: string, p: ReturnType<typeof plan>, errors: { n: 
     return body + sep + results.map(([t, v]) => dumps(t) + ":" + dumps(v)).join(",") + "}";
   }
   return rebuild(stripped, results);
+}
+
+// ---------------------------------------------------------------------------
+// Tekrarları ayıklama
+// ---------------------------------------------------------------------------
+
+const DUPLICATE_COLUMN = "duplicate_of";
+
+function cellText(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  return typeof value === "object" ? dumps(value) : String(value);
+}
+
+/** Görülen anahtarların özeti -> ilk geçtiği satır. Metinler değil kısa özetleri tutulur. */
+class Seen {
+  private first = new Map<string, number>();
+  row = 0;
+  constructor(private exact: boolean) {}
+  /** Satır daha önce görüldüyse ilk geçtiği satırın numarası (1'den başlar), yoksa null. */
+  check(values: unknown[]): number | null {
+    this.row++;
+    const texts = values.map(cellText);
+    if (!texts.some((t) => trimWs(t))) return null; // boş hücreler birbirinin tekrarı sayılmaz
+    const key = texts.map((t) => (this.exact ? t : dedupeKey(t))).join("\x1f");
+    // utf16le: eşi olmayan vekil karakterler de birbirinden ayrı kalır
+    const digest = createHash("sha256").update(Buffer.from(key, "utf16le")).digest("base64").slice(0, 16);
+    const first = this.first.get(digest);
+    if (first !== undefined) return first;
+    this.first.set(digest, this.row);
+    return null;
+  }
+}
+
+export interface DedupeOptions {
+  /** Bakılacak sütunlar; birden çok verilirse hepsi aynı olan satırlar tekrar sayılır. */
+  columns: string[];
+  /** Yalnızca harfi harfine aynı olanları tekrar say. */
+  exact?: boolean;
+  /** Satırları atma; `duplicate_of` sütununa ilk geçtiği satırın numarasını yaz. */
+  mark?: boolean;
+  format?: "csv" | "tsv" | "jsonl";
+  encoding?: string;
+  delimiter?: string;
+  bom?: boolean;
+  quiet?: boolean;
+}
+
+/**
+ * Seçilen sütun(lar)ı tekrar eden satırları atar; ilk geçen satır kalır.
+ *
+ * Büyük/küçük harf, eksik Türkçe karakter, noktalama ve boşluk farkları yok sayılır ("Cok guzel" = "Çok güzel!").
+ * Seçilen hücreleri boş olan satırlar tekrar sayılmaz.
+ */
+export async function dedupeFile(inputPath: string, outputPath: string, options: DedupeOptions): Promise<{ rows: number; duplicates: number }> {
+  const { columns, mark = false } = options;
+  if (!Array.isArray(columns) || !columns.length) throw new RangeError("En az bir sütun seçin (columns / -c SÜTUN).");
+  const [inFmt, outFmt] = resolveFormats(inputPath, outputPath, options.format);
+  const seen = new Seen(!!options.exact);
+  const progress = new Progress(options.quiet ?? true);
+  let duplicates = 0;
+  const chunks = decodeStream(openIn(inputPath), options.encoding);
+  await atomic(outputPath, async (out) => {
+    if (inFmt === "jsonl") {
+      for await (const line of jsonLines(chunks)) {
+        const rec = parseLine(line);
+        const first = seen.check(columns.map((c) => field(rec, c, line)));
+        if (first !== null) duplicates++;
+        if (seen.row % 2000 === 0) progress.add(2000);
+        if (mark) await write(out, rebuild(line, [[DUPLICATE_COLUMN, first]]) + "\n");
+        else if (first === null) await write(out, line + "\n");
+      }
+      return;
+    }
+    const { reader, header, delimiter } = await openCsv(chunks, inFmt, options.delimiter, columns);
+    if (mark && header.includes(DUPLICATE_COLUMN)) throw new RangeError(`Dosyada zaten '${DUPLICATE_COLUMN}' sütunu var.`);
+    const idx = columns.map((c) => header.indexOf(c));
+    const outDelim = outFmt === "tsv" ? "\t" : inFmt === "csv" ? delimiter : ",";
+    if (options.bom) await write(out, "\ufeff");
+    await write(out, csvLine(mark ? [...header, DUPLICATE_COLUMN] : header, outDelim));
+    for await (const row of reader) {
+      const first = seen.check(idx.map((i) => row[i] ?? ""));
+      if (first !== null) duplicates++;
+      if (seen.row % 2000 === 0) progress.add(2000);
+      if (mark) {
+        while (row.length < header.length) row.push("");
+        await write(out, csvLine([...row, first === null ? "" : String(first)], outDelim));
+      } else if (first === null) await write(out, csvLine(row, outDelim));
+    }
+  });
+  progress.done();
+  return { rows: seen.row, duplicates };
+}
+
+// ---------------------------------------------------------------------------
+// Veri özeti
+// ---------------------------------------------------------------------------
+
+const TURKISH = /[çğıöşüÇĞİÖŞÜ]/;
+const WORD_RUN = new RegExp(`[^${WS}]+`, "g");
+
+/** a / b, bir ondalığa yarım yukarı yuvarlanmış (kayan nokta hatası olmadan). */
+export function tenths(a: number, b: number): number {
+  return b ? Math.floor((a * 20 + b) / (2 * b)) / 10 : 0;
+}
+
+export interface ColumnProfile {
+  column: string;
+  filled: number;
+  empty: number;
+  duplicates: number;
+  min_length: number;
+  avg_length: number;
+  max_length: number;
+  avg_words: number;
+  missing_turkish: number;
+  pii_rows: number;
+  pii: Record<string, number>;
+}
+
+class ColumnStats {
+  filled = 0;
+  duplicates = 0;
+  chars = 0;
+  words = 0;
+  noTurkish = 0;
+  piiRows = 0;
+  shortest = Infinity;
+  longest = 0;
+  pii: Record<string, number> = {};
+  seen = new Seen(false);
+
+  add(value: unknown): void {
+    const text = cellText(value);
+    if (!trimWs(text)) return;
+    this.filled++;
+    let n = 0;
+    for (const _ of text) n++; // karakter sayısı: emoji 2 değil 1 sayılır
+    this.chars += n;
+    this.words += text.match(WORD_RUN)!.length;
+    this.shortest = Math.min(this.shortest, n);
+    this.longest = Math.max(this.longest, n);
+    if (this.seen.check([text]) !== null) this.duplicates++;
+    if (!TURKISH.test(text) && deasciify(text) !== text) this.noTurkish++;
+    const kinds = new Set(findPii(text).map((m) => m.type));
+    if (kinds.size) this.piiRows++;
+    for (const k of kinds) this.pii[k] = (this.pii[k] ?? 0) + 1;
+  }
+
+  result(column: string, rows: number): ColumnProfile {
+    return {
+      column,
+      filled: this.filled,
+      empty: rows - this.filled,
+      duplicates: this.duplicates,
+      min_length: this.filled ? this.shortest : 0,
+      avg_length: tenths(this.chars, this.filled),
+      max_length: this.longest,
+      avg_words: tenths(this.words, this.filled),
+      missing_turkish: this.noTurkish,
+      pii_rows: this.piiRows,
+      pii: Object.fromEntries(Object.keys(PII_TYPES).filter((k) => k in this.pii).map((k) => [k, this.pii[k]!])),
+    };
+  }
+}
+
+export interface ProfileOptions {
+  columns?: string[];
+  format?: "csv" | "tsv" | "jsonl";
+  encoding?: string;
+  delimiter?: string;
+  limit?: number;
+  quiet?: boolean;
+}
+
+/**
+ * Dosyanın sütunlarını özetler; hiçbir şey yazmaz.
+ *
+ * Her sütun için: dolu/boş hücre, tekrar (`dedupeFile` ile atılacak satır), karakter uzunluğu, ortalama
+ * kelime, Türkçe karakteri eksik yazılmış görünen ve kişisel veri içeren hücre sayısı.
+ */
+export async function profileFile(inputPath: string, options: ProfileOptions = {}): Promise<{ rows: number; columns: ColumnProfile[] }> {
+  const columns = options.columns?.length ? options.columns : null;
+  const fmtIn = options.format ?? (inputPath !== "-" ? detectFormat(inputPath) : "csv");
+  const limit = options.limit ?? Infinity;
+  const progress = new Progress(options.quiet ?? true);
+  const chunks = decodeStream(openIn(inputPath), options.encoding);
+  let rows = 0;
+  if (fmtIn === "jsonl") {
+    const stats = new Map((columns ?? []).map((c) => [c, new ColumnStats()]));
+    for await (const line of jsonLines(chunks)) {
+      if (rows >= limit) break;
+      const rec = parseLine(line);
+      // Object.keys sayı gibi görünen anahtarları öne alır; dosyadaki sıra korunsun
+      for (const key of columns ? stats.keys() : new Set(members(line).map(([, k]) => k))) {
+        if (!stats.has(key)) stats.set(key, new ColumnStats());
+        stats.get(key)!.add(field(rec, key, line));
+      }
+      rows++;
+      if (rows % 2000 === 0) progress.add(2000);
+    }
+    progress.done();
+    return { rows, columns: [...stats].map(([c, st]) => st.result(c, rows)) };
+  }
+  const { reader, header } = await openCsv(chunks, fmtIn, options.delimiter, columns ?? []);
+  const cells = (columns ? columns.map((c) => header.indexOf(c)) : header.map((_, i) => i))
+    .map((i): [number, ColumnStats] => [i, new ColumnStats()]);
+  for await (const row of reader) {
+    if (rows >= limit) break;
+    for (const [i, st] of cells) if (i < row.length) st.add(row[i]);
+    rows++;
+    if (rows % 2000 === 0) progress.add(2000);
+  }
+  progress.done();
+  return { rows, columns: cells.map(([i, st]) => st.result(header[i]!, rows)) };
 }
 
 export { fmt as formatCount };

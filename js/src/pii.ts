@@ -118,7 +118,7 @@ function codePointIndex(text: string): (utf16: number) => number {
 export function findPii(text: string, types?: Iterable<string>): PiiMatch[] {
   const chosen = checkTypes(types);
   const found: (PiiMatch & { a16: number; b16: number })[] = [];
-  const taken: [number, number][] = [];
+  const taken = new Uint8Array(text.length); // başka bir türe ayrılmış karakterler
   for (const kind of Object.keys(PII_TYPES)) {
     if (!chosen.includes(kind)) continue;
     const re = PATTERNS[kind]!;
@@ -129,10 +129,10 @@ export function findPii(text: string, types?: Iterable<string>): PiiMatch[] {
       const stripped = value.replace(/[ .-]+$/, "");
       const b = a + stripped.length;
       value = stripped;
-      if (taken.some(([s, e]) => a < e && s < b)) continue;
+      if (taken.subarray(a, b).includes(1)) continue;
       if (valid(kind, value)) {
         found.push({ type: kind, start: a, end: b, value, a16: a, b16: b });
-        taken.push([a, b]);
+        taken.fill(1, a, b);
       }
     }
   }
@@ -151,7 +151,7 @@ export function findPii(text: string, types?: Iterable<string>): PiiMatch[] {
 export function maskPii(text: string, types?: Iterable<string>, mask = "[{label}]"): string {
   const chosen = checkTypes(types);
   const ranges: [number, number, string][] = [];
-  const taken: [number, number][] = [];
+  const taken = new Uint8Array(text.length); // başka bir türe ayrılmış karakterler
   for (const kind of Object.keys(PII_TYPES)) {
     if (!chosen.includes(kind)) continue;
     const re = PATTERNS[kind]!;
@@ -160,10 +160,10 @@ export function maskPii(text: string, types?: Iterable<string>, mask = "[{label}
       const a = m.index!;
       const stripped = m[0].replace(/[ .-]+$/, "");
       const b = a + stripped.length;
-      if (taken.some(([s, e]) => a < e && s < b)) continue;
+      if (taken.subarray(a, b).includes(1)) continue;
       if (valid(kind, stripped)) {
         ranges.push([a, b, kind]);
-        taken.push([a, b]);
+        taken.fill(1, a, b);
       }
     }
   }

@@ -1,7 +1,7 @@
-const ONES = ["", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"];
-const TENS = ["", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan"];
-const SCALES = ["", "bin", "milyon", "milyar", "trilyon", "katrilyon", "kentilyon"];
-const LIMIT = 10n ** BigInt(3 * SCALES.length); // 10^21
+export const ONES = ["", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"];
+export const TENS = ["", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan"];
+export const SCALES = ["", "bin", "milyon", "milyar", "trilyon", "katrilyon", "kentilyon"];
+export const LIMIT = 10n ** BigInt(3 * SCALES.length); // 10^21
 
 export const CURRENCIES: Readonly<Record<string, readonly [string, string]>> = Object.freeze({
   TRY: ["lira", "kuruş"],

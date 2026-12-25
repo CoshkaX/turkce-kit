@@ -8,13 +8,15 @@
 Kısa adı ``turkce``; Windows'ta komut bulunamazsa ``python -m turkce_kit``.
 """
 
+import json
 import os
+import re
 import sys
 import time
 from typing import List, Optional
 
 from . import __version__, _morph
-from .dataset import ALIASES, OPS, _fmt, _split_spec, get_op, process_file
+from .dataset import ALIASES, OPS, _fmt, _split_spec, _tenths, dedupe_file, get_op, process_file, profile_file
 
 HELP = """kullanım: turkce-kit KOMUT [METİN...]
 
@@ -28,12 +30,21 @@ Metin komutları (metin verilmezse satır satır girdi okunur, -d DOSYA ile dosy
   mask (kvkk)          kişisel verileri maskeler: TCKN, IBAN, telefon, e-posta...
   syllables (hece)     hecelere ayırır: ki-tap-lar
   suffix (ek)          kelimeye ek ekler: turkce-kit ek Ankara yonelme -> Ankara'ya
+  sentences (cumle)    cümlelere böler (Dr., vb., 3. sınıf gibi yerlerden bölmez)
+  clean (temizle)      harf biçimi, tırnak ve boşlukları düzeltir; temizle:url+kullanici+emoji siler
+  to_number (sayiya)   yazıyı sayıya çevirir: bin iki yüz -> 1200
+  date (tarih)         tarihi çevirir: 25 Aralık 2026 -> 2026-12-25 (tarih:uzun, tarih:kisa)
+  words (kelime)       kelimelere böler; stopwords (gereksiz): ve, bir, bu gibi kelimeleri atar
   ...ve diğer bütün işlemler: yaziya, tutar, tc, vergi, iban, telefon, plaka,
      kucuk, buyuk, baslik, ascii, slug (liste: turkce-kit islemler)
 
 Dosya komutları (CSV, TSV, JSONL, Parquet; .gz de olur):
   process (isle) DOSYA -c SÜTUN --op İŞLEM [-o ÇIKTI]
                        çıktı verilmezse DOSYA_islenmis.csv gibi yanına yazılır
+  dedupe (tekrar) DOSYA -c SÜTUN [-o ÇIKTI]
+                       tekrar eden satırları atar ("Cok guzel" = "Çok güzel!")
+  profile (ozet) DOSYA [-c SÜTUN]
+                       sütunların özeti: boş, tekrar, uzunluk, eksik Türkçe karakter, kişisel veri
   ops (islemler)       --op ile kullanılabilecek işlemleri listeler
 
 Diğer:
@@ -47,6 +58,8 @@ Diğer:
   turkce-kit tc 10000000146
   turkce-kit isle yorumlar.csv -c yorum --op duzelt,kvkk
   turkce-kit isle musteriler.csv -c ad --op ek:yonelme -c tc --op tc
+  turkce-kit ozet yorumlar.csv
+  turkce-kit tekrar yorumlar.csv -c yorum
 
 Komut bulunamıyorsa (Windows): python -m turkce_kit KOMUT ...
 """
@@ -80,7 +93,44 @@ Her --op, kendinden önce yazılan -c sütun(lar)ına uygulanır:
   turkce-kit isle veri.jsonl.gz -c metin --op ekler --workers 8
 """
 
+DEDUPE_HELP = """kullanım: turkce-kit dedupe DOSYA -c SÜTUN [-o ÇIKTI] [seçenekler]
+(Türkçe: turkce-kit tekrar ...)
+
+Seçilen sütun(lar)ı tekrar eden satırları atar; ilk geçen satır kalır. Büyük/küçük harf, eksik
+Türkçe karakter, noktalama ve boşluk farkları yok sayılır: "Cok guzel" = "Çok güzel!"
+Hücreleri boş olan satırlar tekrar sayılmaz.
+
+  DOSYA                 CSV, TSV, JSONL ya da Parquet dosyası (- = standart girdi); .gz olabilir
+  -c, --column SÜTUN    bakılacak sütun; birden çok verilirse hepsi aynı olan satırlar tekrar sayılır
+  -o, --output ÇIKTI    çıktı dosyası (- = ekrana). Verilmezse: DOSYA_tekrarsiz.uzantı
+  --exact (--tam)       yalnızca harfi harfine aynı olanları tekrar say
+  --mark (--isaretle)   satırları atma; duplicate_of sütununa ilk geçtiği satırın numarasını yaz
+  --format, --encoding, --delimiter, --bom, -q: turkce-kit isle --help ile aynı
+
+Örnekler:
+  turkce-kit tekrar yorumlar.csv -c yorum
+  turkce-kit tekrar yorumlar.csv -c yorum --isaretle -o isaretli.csv
+"""
+
+PROFILE_HELP = """kullanım: turkce-kit profile DOSYA [-c SÜTUN] [seçenekler]
+(Türkçe: turkce-kit ozet ...)
+
+Sütunları özetler; dosyayı değiştirmez. -c verilmezse bütün sütunlara bakılır.
+
+  DOSYA                 CSV, TSV, JSONL ya da Parquet dosyası (- = standart girdi); .gz olabilir
+  -c, --column SÜTUN    özetlenecek sütun (birden çok verilebilir)
+  --json                sonucu JSON olarak yaz
+  --limit N             yalnızca ilk N satıra bak
+  --format, --encoding, --delimiter, -q: turkce-kit isle --help ile aynı
+
+Örnekler:
+  turkce-kit ozet yorumlar.csv
+  turkce-kit ozet yorumlar.csv -c yorum --json
+"""
+
 _PROCESS = {"process", "isle", "işle"}
+_DEDUPE = {"dedupe", "tekrar", "tekrarlar"}
+_PROFILE = {"profile", "ozet", "özet"}
 _OPS_CMD = {"ops", "islemler", "işlemler"}
 _HELP = {"-h", "--help", "help", "yardim", "yardım"}
 _VERSION = {"-v", "--version", "version", "surum", "sürüm"}
@@ -90,7 +140,7 @@ class _Error(Exception):
     pass
 
 
-def default_output(path: str) -> str:
+def default_output(path: str, suffix: str = "_islenmis") -> str:
     """yorumlar.csv -> yorumlar_islenmis.csv; veri.jsonl.gz -> veri_islenmis.jsonl.gz"""
     if path == "-":
         return "-"
@@ -100,7 +150,7 @@ def default_output(path: str) -> str:
     stem, dot, ext = base.rpartition(".")
     if not dot or not stem:
         stem, ext = base, ""
-    return os.path.join(head, f"{stem}_islenmis" + (f".{ext}" if ext else "") + (name[-3:] if gz else ""))
+    return os.path.join(head, f"{stem}{suffix}" + (f".{ext}" if ext else "") + (name[-3:] if gz else ""))
 
 
 def _parse_process(args: List[str]):
@@ -190,8 +240,109 @@ def _cmd_process(args: List[str]) -> int:
         secs = f"{time.time() - t:.1f}".replace(".", ",")
         msg = f"✓ {_fmt(stats['rows'])} satır, {secs} sn"
         if stats["errors"]:
-            msg += f" — {_fmt(stats['errors'])} hücre işlenemedi ve boş bırakıldı"
+            msg += f" — {_fmt(stats['errors'])} hücre işlenemedi ve {'olduğu gibi' if o['in_place'] else 'boş'} bırakıldı"
         sys.stderr.write(msg + (f" → {out}" if out != "-" else "") + "\n")
+    return 0
+
+
+def _parse_file_args(args: List[str], values: dict, flags: dict, command: str):
+    """dedupe ve profile için: (girdi, sütunlar, seçenekler)."""
+    o: dict = {}
+    columns: List[str] = []
+    inp: Optional[str] = None
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a in ("-c", "--column") or a in values:
+            i += 1
+            if i >= len(args):
+                raise _Error(f"{a} bir değer ister")
+            if a in values:
+                o[values[a]] = args[i]
+            else:
+                columns.append(args[i])
+        elif a in flags:
+            o[flags[a]] = True
+        elif a.startswith("-") and a != "-":
+            raise _Error(f"bilinmeyen seçenek: {a} (seçenekler: turkce-kit {command} --help)")
+        elif inp is None:
+            inp = a
+        else:
+            raise _Error(f"fazladan argüman: {a}")
+        i += 1
+    if inp is None:
+        raise _Error(f"girdi dosyası verin. Örnek: turkce-kit {command} yorumlar.csv -c yorum")
+    if o.get("format") not in (None, "csv", "tsv", "jsonl", "parquet"):
+        raise _Error(f"--format csv, tsv, jsonl ya da parquet olmalı: {o['format']}")
+    return inp, columns, o
+
+
+_FILE_VALUES = {"--format": "format", "--encoding": "encoding", "--delimiter": "delimiter"}
+_FILE_FLAGS = {"-q": "quiet", "--quiet": "quiet"}
+
+
+def _cmd_dedupe(args: List[str]) -> int:
+    if any(a in ("-h", "--help") for a in args):
+        sys.stdout.write(DEDUPE_HELP)
+        return 0
+    inp, columns, o = _parse_file_args(
+        args, {**_FILE_VALUES, "-o": "output", "--output": "output"},
+        {**_FILE_FLAGS, "--exact": "exact", "--tam": "exact", "--mark": "mark", "--isaretle": "mark", "--bom": "bom"},
+        "tekrar")
+    if not columns:
+        raise _Error("-c SÜTUN verin. Örnek: turkce-kit tekrar yorumlar.csv -c yorum")
+    mark = o.get("mark", False)
+    out = o.get("output") or default_output(inp, "_isaretli" if mark else "_tekrarsiz")
+    stats = dedupe_file(
+        inp, out, columns, exact=o.get("exact", False), mark=mark, input_format=o.get("format"),
+        output_format=o.get("format"), encoding=o.get("encoding"), delimiter=o.get("delimiter"),
+        bom=o.get("bom", False), quiet=o.get("quiet", False))
+    if not o.get("quiet"):
+        did = "işaretlendi" if mark else "atıldı"
+        sys.stderr.write(f"✓ {_fmt(stats['rows'])} satırdan {_fmt(stats['duplicates'])} tekrar {did}"
+                         + (f" → {out}" if out != "-" else "") + "\n")
+    return 0
+
+
+_PII_NAMES = {"email": "e-posta", "iban": "IBAN", "card": "kart", "tckn": "TCKN", "phone": "telefon", "plate": "plaka",
+              "vkn": "VKN"}
+
+
+def _decimal(x) -> str:
+    whole, _, frac = str(x).partition(".")
+    return _fmt(int(whole)) + (f",{frac}" if frac else "")
+
+
+def _cmd_profile(args: List[str]) -> int:
+    if any(a in ("-h", "--help") for a in args):
+        sys.stdout.write(PROFILE_HELP)
+        return 0
+    inp, columns, o = _parse_file_args(args, {**_FILE_VALUES, "--limit": "limit"}, {**_FILE_FLAGS, "--json": "json"}, "ozet")
+    limit = o.get("limit")
+    if limit is not None and not re.fullmatch("[0-9]+", limit):
+        raise _Error(f"--limit bir sayı ister: {limit}")
+    r = profile_file(inp, columns or None, input_format=o.get("format"), encoding=o.get("encoding"),
+                     delimiter=o.get("delimiter"), limit=None if limit is None else int(limit), quiet=o.get("quiet", False))
+    if o.get("json"):
+        print(json.dumps(r, ensure_ascii=False, indent=2))
+        return 0
+    print(f"{_fmt(r['rows'])} satır, {len(r['columns'])} sütun")
+    for c in r["columns"]:
+        n = c["filled"]
+
+        def share(x: int) -> str:
+            return f"{_fmt(x)} (%{_decimal(_tenths(x * 100, n))})" if x else "0"
+
+        print(f"\n{c['column']}")
+        print(f"  dolu: {_fmt(n)}, boş: {_fmt(c['empty'])}")
+        if not n:
+            continue
+        print(f"  tekrar: {share(c['duplicates'])}")
+        print(f"  uzunluk: ortalama {_decimal(c['avg_length'])} karakter (en az {_fmt(c['min_length'])},"
+              f" en çok {_fmt(c['max_length'])}), {_decimal(c['avg_words'])} kelime")
+        print(f"  Türkçe karakteri eksik: {share(c['missing_turkish'])}")
+        kinds = ", ".join(f"{_PII_NAMES[k]} {_fmt(v)}" for k, v in c["pii"].items())
+        print(f"  kişisel veri: {share(c['pii_rows'])}" + (f": {kinds}" if kinds else ""))
     return 0
 
 
@@ -280,6 +431,10 @@ def _run(argv: List[str]) -> int:
         return 0
     if low in _PROCESS:
         return _cmd_process(args)
+    if low in _DEDUPE:
+        return _cmd_dedupe(args)
+    if low in _PROFILE:
+        return _cmd_profile(args)
     if low in _OPS_CMD:
         return _cmd_ops()
     try:

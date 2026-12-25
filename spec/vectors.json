@@ -1980,5 +1980,824 @@
       "·",
       "Sa-at 3'te"
     ]
+  ],
+  "split_sentences": [
+    [
+      "Dr. Ali geldi. 3. sınıfı gördü.",
+      [
+        "Dr. Ali geldi.",
+        "3. sınıfı gördü."
+      ]
+    ],
+    [
+      "Elma, armut vb. aldım. Eve döndüm.",
+      [
+        "Elma, armut vb. aldım.",
+        "Eve döndüm."
+      ]
+    ],
+    [
+      "Elma, armut vb. Sonra eve döndüm.",
+      [
+        "Elma, armut vb.",
+        "Sonra eve döndüm."
+      ]
+    ],
+    [
+      "2. Dünya Savaşı 1945'te bitti. Bu yıl 1945. Sonra barış geldi.",
+      [
+        "2. Dünya Savaşı 1945'te bitti.",
+        "Bu yıl 1945.",
+        "Sonra barış geldi."
+      ]
+    ],
+    [
+      "“Gel!” dedi. “Neden?” diye sordum. Sustu.",
+      [
+        "“Gel!” dedi.",
+        "“Neden?” diye sordum.",
+        "Sustu."
+      ]
+    ],
+    [
+      "Ne?! Olamaz... Ama oldu.",
+      [
+        "Ne?!",
+        "Olamaz...",
+        "Ama oldu."
+      ]
+    ],
+    [
+      "ürün çok kötü. hiç beğenmedim! iade ettim",
+      [
+        "ürün çok kötü.",
+        "hiç beğenmedim!",
+        "iade ettim"
+      ]
+    ],
+    [
+      "Bkz. s. 45. Orada yazıyor.",
+      [
+        "Bkz. s. 45. Orada yazıyor."
+      ]
+    ],
+    [
+      "Tel. 0532 123 45 67. Arayın.",
+      [
+        "Tel. 0532 123 45 67.",
+        "Arayın."
+      ]
+    ],
+    [
+      "T.C. Kimlik No istendi. A.Ş. kuruldu.",
+      [
+        "T.C. Kimlik No istendi.",
+        "A.Ş. kuruldu."
+      ]
+    ],
+    [
+      "www.site.com.tr adresine gir. Kaydol.",
+      [
+        "www.site.com.tr adresine gir.",
+        "Kaydol."
+      ]
+    ],
+    [
+      "geldi.Sonra gitti.Bitti mi?Evet",
+      [
+        "geldi.",
+        "Sonra gitti.",
+        "Bitti mi?",
+        "Evet"
+      ]
+    ],
+    [
+      "ASP.Net ve Node.Js iyi",
+      [
+        "ASP.Net ve Node.Js iyi"
+      ]
+    ],
+    [
+      "Fiyatı 1.250,50 TL. Pahalı.",
+      [
+        "Fiyatı 1.250,50 TL.",
+        "Pahalı."
+      ]
+    ],
+    [
+      "Av. Ali geldi. Büyük av. Sonra döndü.",
+      [
+        "Av. Ali geldi.",
+        "Büyük av.",
+        "Sonra döndü."
+      ]
+    ],
+    [
+      "II. Murat ve M. Kemal",
+      [
+        "II. Murat ve M. Kemal"
+      ]
+    ],
+    [
+      "Yüzde 20. Bu çok.",
+      [
+        "Yüzde 20.",
+        "Bu çok."
+      ]
+    ],
+    [
+      "ama... neyse. tamam",
+      [
+        "ama... neyse.",
+        "tamam"
+      ]
+    ],
+    [
+      "İlk satır\nikinci satır\r\n\n üçüncü ",
+      [
+        "İlk satır",
+        "ikinci satır",
+        "üçüncü"
+      ]
+    ],
+    [
+      "Harika! 😍 Herkese tavsiye ederim. 👍",
+      [
+        "Harika!",
+        "😍 Herkese tavsiye ederim. 👍"
+      ]
+    ],
+    [
+      "",
+      []
+    ],
+    [
+      "...",
+      [
+        "..."
+      ]
+    ],
+    [
+      "𝐀geldi.Sonra gitti",
+      [
+        "𝐀geldi.",
+        "Sonra gitti"
+      ]
+    ]
+  ],
+  "clean_text": [
+    [
+      "  Ankara’ya   gittik “dün” ",
+      [],
+      "Ankara'ya gittik \"dün\""
+    ],
+    [
+      "i̇stanbul şeker İ",
+      [],
+      "istanbul şeker İ"
+    ],
+    [
+      "a​b﻿ c­d",
+      [],
+      "ab cd"
+    ],
+    [
+      "bir\r\n\r\n\r\n\r\niki \t  üç dört",
+      [],
+      "bir\n\niki üç\ndört"
+    ],
+    [
+      "bir\niki",
+      [
+        "single_line"
+      ],
+      "bir iki"
+    ],
+    [
+      "bak https://a.com/x?y=1). www.b.com.tr'den aldım!",
+      [
+        "urls"
+      ],
+      "bak ). aldım!"
+    ],
+    [
+      "@ali_v'ye sor, a@b.com yaz @ayse.",
+      [
+        "mentions"
+      ],
+      "sor, a@b.com yaz ."
+    ],
+    [
+      "a👨‍👩‍👧‍👦b❤️ 5️⃣ ©️ 🇹🇷 5 # ©",
+      [
+        "emojis"
+      ],
+      "a b 5 # ©"
+    ],
+    [
+      "5´te `kod`",
+      [],
+      "5'te `kod`"
+    ],
+    [
+      "x\u0000yz",
+      [],
+      "xy\nz"
+    ],
+    [
+      "",
+      [
+        "urls"
+      ],
+      ""
+    ]
+  ],
+  "words_to_number": [
+    [
+      "bin iki yüz otuz dört",
+      "1234"
+    ],
+    [
+      "yüzyirmiüç",
+      "123"
+    ],
+    [
+      "uc yuz",
+      "300"
+    ],
+    [
+      "BİN İKİ YÜZ",
+      "1200"
+    ],
+    [
+      "IKI YUZ",
+      "200"
+    ],
+    [
+      "3 milyon 200 bin",
+      "3200000"
+    ],
+    [
+      "iki buçuk milyon",
+      "2500000"
+    ],
+    [
+      "1,5 milyon",
+      "1500000"
+    ],
+    [
+      "yarım milyon",
+      "500000"
+    ],
+    [
+      "yirmi-beş",
+      "25"
+    ],
+    [
+      "eksi beş",
+      "-5"
+    ],
+    [
+      "sıfır",
+      "0"
+    ],
+    [
+      "iki yüzbin",
+      "200000"
+    ],
+    [
+      "5 yüz",
+      "500"
+    ],
+    [
+      "1234",
+      "1234"
+    ],
+    [
+      "dokuz yüz doksan dokuz kentilyon",
+      "999000000000000000000"
+    ]
+  ],
+  "words_to_number_errors": [
+    "",
+    "ön",
+    "iki üç",
+    "beş yirmi",
+    "bin bin",
+    "milyon",
+    "on yüz",
+    "üç buçuk",
+    "yüz lira",
+    "-5",
+    "1.000",
+    "5000 bin",
+    "yüz 5",
+    "bir buçuk bin beş yüz",
+    "eksi",
+    "ve",
+    "elma",
+    "bin kentilyon"
+  ],
+  "words_to_amount": [
+    [
+      "yüz lira elli kuruş",
+      "TRY",
+      "100.50"
+    ],
+    [
+      "Yalnız yüz TL.",
+      "TRY",
+      "100.00"
+    ],
+    [
+      "BİNİKİYÜZLİRAELLİKURUŞ",
+      "TRY",
+      "1200.50"
+    ],
+    [
+      "yüz lira ve elli kuruş",
+      "TRY",
+      "100.50"
+    ],
+    [
+      "yüz lira, elli kuruş",
+      "TRY",
+      "100.50"
+    ],
+    [
+      "yüz elli kuruş",
+      "TRY",
+      "1.50"
+    ],
+    [
+      "üç buçuk lira",
+      "TRY",
+      "3.50"
+    ],
+    [
+      "yarım lira",
+      "TRY",
+      "0.50"
+    ],
+    [
+      "5 bin Türk Lirası",
+      "TRY",
+      "5000.00"
+    ],
+    [
+      "1,5 lira",
+      "TRY",
+      "1.50"
+    ],
+    [
+      "eksi on lira beş kuruş",
+      "TRY",
+      "-10.05"
+    ],
+    [
+      "yüz dolar elli sent",
+      "USD",
+      "100.50"
+    ],
+    [
+      "beş yüz avro",
+      "EUR",
+      "500.00"
+    ],
+    [
+      "iki sterlin on peni",
+      "GBP",
+      "2.10"
+    ],
+    [
+      "yüz",
+      "TRY",
+      "100.00"
+    ]
+  ],
+  "words_to_amount_errors": [
+    [
+      "yüz dolar",
+      "TRY"
+    ],
+    [
+      "yüz lira",
+      "USD"
+    ],
+    [
+      "1.000 lira",
+      "TRY"
+    ],
+    [
+      "yüz lira yüz kuruş",
+      "TRY"
+    ],
+    [
+      "elli kuruş on lira",
+      "TRY"
+    ],
+    [
+      "lira",
+      "TRY"
+    ],
+    [
+      "yüz lira elli",
+      "TRY"
+    ],
+    [
+      "yüz lira",
+      "XYZ"
+    ]
+  ],
+  "words": [
+    [
+      "Ankara'ya gittik, 2 gün kaldık.",
+      [
+        "Ankara'ya",
+        "gittik",
+        "2",
+        "gün",
+        "kaldık"
+      ]
+    ],
+    [
+      "3,5 kg'ı e-posta!",
+      [
+        "3,5",
+        "kg'ı",
+        "e",
+        "posta"
+      ]
+    ],
+    [
+      "",
+      []
+    ]
+  ],
+  "remove_stopwords": [
+    [
+      "Bu kitap çok güzel ve ucuz.",
+      null,
+      "kitap güzel ucuz"
+    ],
+    [
+      "bu urun cok iyi ama hic kullanmadim",
+      null,
+      "urun iyi hic kullanmadim"
+    ],
+    [
+      "Bu ürün hiç iyi değil, param yok",
+      null,
+      "ürün hiç iyi değil param yok"
+    ],
+    [
+      "su iste BU İÇİN",
+      null,
+      "su iste"
+    ],
+    [
+      "Elma ve armut",
+      [
+        "ELMA"
+      ],
+      "ve armut"
+    ]
+  ],
+  "parse_date": [
+    [
+      "25 Aralık 2026",
+      "2026-12-25"
+    ],
+    [
+      "25 ARALIK 2026",
+      "2026-12-25"
+    ],
+    [
+      "25 Ara. 2026 Cuma",
+      "2026-12-25"
+    ],
+    [
+      "Cuma, 25 Aralik 2026",
+      "2026-12-25"
+    ],
+    [
+      "25.12.2026",
+      "2026-12-25"
+    ],
+    [
+      "25/12/2026 14:30",
+      "2026-12-25"
+    ],
+    [
+      "25-12-2026",
+      "2026-12-25"
+    ],
+    [
+      "2026-12-25T14:30:00.123Z",
+      "2026-12-25"
+    ],
+    [
+      "25 Aralık 2026'da",
+      "2026-12-25"
+    ],
+    [
+      "25Aralık2026",
+      "2026-12-25"
+    ],
+    [
+      "5.5.2026.",
+      "2026-05-05"
+    ],
+    [
+      "29.02.2024",
+      "2024-02-29"
+    ],
+    [
+      "29.02.2026",
+      null
+    ],
+    [
+      "31.04.2026",
+      null
+    ],
+    [
+      "12/25/2026",
+      null
+    ],
+    [
+      "25.12.26",
+      null
+    ],
+    [
+      "25-12.2026",
+      null
+    ],
+    [
+      "25 Foo 2026",
+      null
+    ],
+    [
+      "Aralık 2026",
+      null
+    ],
+    [
+      "yarın",
+      null
+    ],
+    [
+      "",
+      null
+    ]
+  ],
+  "format_date": [
+    [
+      "2026-12-25",
+      "long",
+      "25 Aralık 2026"
+    ],
+    [
+      "2026-12-25",
+      "full",
+      "25 Aralık 2026 Cuma"
+    ],
+    [
+      "2026-12-25",
+      "short",
+      "25.12.2026"
+    ],
+    [
+      "2026-12-25",
+      "iso",
+      "2026-12-25"
+    ],
+    [
+      "2026-12-25",
+      "kısa",
+      "25.12.2026"
+    ],
+    [
+      "2026-12-25",
+      "UZUN",
+      "25 Aralık 2026"
+    ],
+    [
+      "2026-12-25",
+      "tam",
+      "25 Aralık 2026 Cuma"
+    ],
+    [
+      "1 Ocak 2000",
+      "long",
+      "1 Ocak 2000"
+    ],
+    [
+      "1 Ocak 2000",
+      "full",
+      "1 Ocak 2000 Cumartesi"
+    ],
+    [
+      "1 Ocak 2000",
+      "short",
+      "01.01.2000"
+    ],
+    [
+      "1 Ocak 2000",
+      "iso",
+      "2000-01-01"
+    ],
+    [
+      "1 Ocak 2000",
+      "kısa",
+      "01.01.2000"
+    ],
+    [
+      "1 Ocak 2000",
+      "UZUN",
+      "1 Ocak 2000"
+    ],
+    [
+      "1 Ocak 2000",
+      "tam",
+      "1 Ocak 2000 Cumartesi"
+    ],
+    [
+      "29.02.2024",
+      "long",
+      "29 Şubat 2024"
+    ],
+    [
+      "29.02.2024",
+      "full",
+      "29 Şubat 2024 Perşembe"
+    ],
+    [
+      "29.02.2024",
+      "short",
+      "29.02.2024"
+    ],
+    [
+      "29.02.2024",
+      "iso",
+      "2024-02-29"
+    ],
+    [
+      "29.02.2024",
+      "kısa",
+      "29.02.2024"
+    ],
+    [
+      "29.02.2024",
+      "UZUN",
+      "29 Şubat 2024"
+    ],
+    [
+      "29.02.2024",
+      "tam",
+      "29 Şubat 2024 Perşembe"
+    ],
+    [
+      "x",
+      "long",
+      null
+    ],
+    [
+      "x",
+      "full",
+      null
+    ],
+    [
+      "x",
+      "short",
+      null
+    ],
+    [
+      "x",
+      "iso",
+      null
+    ],
+    [
+      "x",
+      "kısa",
+      null
+    ],
+    [
+      "x",
+      "UZUN",
+      null
+    ],
+    [
+      "x",
+      "tam",
+      null
+    ]
+  ],
+  "dedupe_key": [
+    [
+      "Cok guzel",
+      "çok güzel"
+    ],
+    [
+      "Çok güzel!",
+      "çok güzel"
+    ],
+    [
+      "ÇOK  GÜZEL...",
+      "çok güzel"
+    ],
+    [
+      "Adam oldu",
+      "adam oldu"
+    ],
+    [
+      "Adam öldü",
+      "adam öldü"
+    ],
+    [
+      "-5",
+      "-5"
+    ],
+    [
+      "5",
+      "5"
+    ],
+    [
+      "geldi :)",
+      "geldi \u0001"
+    ],
+    [
+      "geldi :(",
+      "geldi \u0002"
+    ],
+    [
+      "geldi",
+      "geldi"
+    ],
+    [
+      "C++ iyi",
+      "c++ iyi"
+    ],
+    [
+      "C iyi",
+      "c iyi"
+    ],
+    [
+      "e-posta",
+      "e posta"
+    ],
+    [
+      "Ankara’da",
+      "ankarada"
+    ],
+    [
+      "!!!",
+      "!!!"
+    ],
+    [
+      "1,5",
+      "1 5"
+    ],
+    [
+      "çok iyi 😍",
+      "çok iyi 😍"
+    ],
+    [
+      "çok iyi",
+      "çok iyi"
+    ]
+  ],
+  "drop_duplicates": [
+    [
+      [
+        "Cok guzel",
+        "Çok güzel!",
+        "Kötü",
+        "",
+        "",
+        "ÇOK GÜZEL"
+      ],
+      false,
+      [
+        "Cok guzel",
+        "Kötü",
+        "",
+        ""
+      ]
+    ],
+    [
+      [
+        "Cok guzel",
+        "Çok güzel!",
+        "Cok guzel",
+        "",
+        " "
+      ],
+      true,
+      [
+        "Cok guzel",
+        "Çok güzel!",
+        "",
+        " "
+      ]
+    ]
   ]
 }

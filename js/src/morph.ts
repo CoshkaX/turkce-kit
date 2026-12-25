@@ -423,11 +423,17 @@ function cacheSet<T>(cache: Map<string, T>, key: string, value: T): T {
   return value;
 }
 
+// Bundan uzun "kelimeler" (metne gömülü base64 veri, boşluksuz yapıştırılmış metin) çözümlenmez; en uzun
+// Türkçe kelimeler ve bitişik yazılmış sayılar bu sınırın altındadır.
+const MAX_WORD = 100;
+const tooLong = (word: string): boolean => word.length > MAX_WORD && Array.from(word).length > MAX_WORD;
+
 const round6 = (x: number): number => Math.floor(x * 1e6 + 0.5);
 
 type Cand = [number, number, number, number, Analysis, number];
 
 function analyzeLower(word: string, capitalized = false): Analysis[] {
+  if (tooLong(word)) return [];
   const key = (capitalized ? "1" : "0") + word;
   const hit = ANALYZE_CACHE.get(key);
   if (hit) return hit;
@@ -513,7 +519,7 @@ function analyzeLower(word: string, capitalized = false): Analysis[] {
 
 function guess(word: string): Analysis | null {
   // Sözlükte olmayan kelimeler için yalnızca isim çekim ekleriyle tahmin.
-  if (/[\uD800-\uDFFF]/.test(word)) return null;
+  if (tooLong(word) || /[\uD800-\uDFFF]/.test(word)) return null;
   let best: [number, number, Analysis] | null = null;
   for (let k = 3; k < word.length - 1; k++) {
     const root = word.slice(0, k);
@@ -1016,6 +1022,7 @@ function restoreCase(original: string, turkish: string): string {
 const asciiLower = (word: string): string => lower(word.replace(/I/g, "i"));
 
 function bestSurface(original: string, capitalized: boolean): string | null {
+  if (tooLong(original)) return null;
   const low = asciiLower(original);
   const asc = toAsciiFold(low);
   const lowC = Array.from(low);
@@ -1108,6 +1115,7 @@ const NUMERAL_VALUES = Object.values(NUMERALS);
 
 /** Bitişik sayı: baştaki parçalar sayı kelimesi, son parça ekli bir sayı olabilir (onbeşinci). */
 function numeralCompound(low: string): string | null {
+  if (tooLong(low)) return null;
   const asc = toAsciiFold(low);
   const ascC = Array.from(asc);
   const n = ascC.length;
@@ -1219,7 +1227,11 @@ export function deasciify(text: string): string {
     if (chunk.includes("@") || chunk.includes("://") || chunk.includes("www.")) skip.push([i, j]);
     i = j;
   }
-  const spans = wordSpanList(ch).filter(([a]) => !skip.some(([s0, s1]) => s0 <= a && a < s1));
+  let at = 0; // skip ve kelimeler konuma göre sıralı: tek geçişte elenir
+  const spans = wordSpanList(ch).filter(([a]) => {
+    while (at < skip.length && skip[at]![1] <= a) at++;
+    return !(at < skip.length && skip[at]![0] <= a);
+  });
   // Cümle cümle: kelimelerin yarısından azı Türkçe tanınıyorsa (en az 3 kelimelik cümlede) dokunma.
   const keep = spans.map(() => true);
   const typed = spans.map(() => false); // cümle zaten Türkçe karakterle yazılmış

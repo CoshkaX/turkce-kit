@@ -3,11 +3,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { getOp, processFile } from "../dist/dataset.js";
+import { dedupeFile, getOp, processFile, profileFile } from "../dist/dataset.js";
 
 const FIXTURES = fileURLToPath(new URL("../../spec/fixtures/", import.meta.url));
 const CLI = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
@@ -92,4 +92,17 @@ test("Windows-1254 metin dosyası okunur", () => {
   writeFileSync(f, Buffer.from([0x63, 0x6f, 0x6b, 0x20, 0x67, 0xfc, 0x7a, 0x65, 0x6c]));
   const r = spawnSync(process.execPath, [CLI, "duzelt", "-d", f], { encoding: "utf8" });
   assert.equal(r.stdout, "çok güzel\n");
+});
+
+test("dedupeFile ve profileFile API", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "turkce-kit-"));
+  const src = join(dir, "a.csv");
+  writeFileSync(src, "id,m\n1,Cok guzel\n2,Çok güzel!\n3,\n4,\n");
+  assert.deepEqual(await dedupeFile(src, join(dir, "o.csv"), { columns: ["m"] }), { rows: 4, duplicates: 1 });
+  assert.equal(readFileSync(join(dir, "o.csv"), "utf8"), "id,m\n1,Cok guzel\n3,\n4,\n");
+  await assert.rejects(dedupeFile(src, src, { columns: ["m"] }), /aynı olamaz/);
+  await assert.rejects(dedupeFile(src, join(dir, "x.csv"), { columns: ["yok"] }), /Sütun bulunamadı/);
+  assert.deepEqual(readdirSync(dir).sort(), ["a.csv", "o.csv"]);
+  assert.equal((await profileFile(src, { columns: ["m"] })).columns[0].duplicates, 1);
+  assert.equal((await profileFile(src)).rows, 4);
 });
